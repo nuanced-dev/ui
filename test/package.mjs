@@ -55,7 +55,7 @@ export async function externalConsumer(t) {
   const packagesUsed = new Set();
   for (const file of inputs) {
     assert((await realpath(resolve(dir, file))).startsWith(dir + sep), `Outside consumer: ${file}`);
-    assert.match(file, /^(?:index\.tsx|consumer\.css|node_modules\/)/);
+    assert.match(file, /^(?:(?:index\.tsx|review\.tsx|consumer\.css)$|node_modules\/)/);
     const pkg = file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
     if (pkg) packagesUsed.add(pkg[1]);
   }

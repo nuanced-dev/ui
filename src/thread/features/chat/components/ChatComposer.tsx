@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -64,6 +65,7 @@ import { useComposerAttachmentInput } from "../useComposerAttachmentInput.js";
 import { ComposerNotices } from "./ComposerNotices.js";
 import { ComposerAttachmentStrip } from "./ComposerAttachmentStrip.js";
 import { ComposerSkillPicker } from "./ComposerSkillPicker.js";
+import { focusComposer, type HomeViewOptions } from "../homeView.js";
 
 export type ChatComposerProps = {
   activeWork?: ReactElement;
@@ -110,6 +112,9 @@ export type ChatComposerProps = {
   onCancelStream: () => void;
   stopLabel?: string;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  groupRef?: RefObject<HTMLDivElement | null>;
+  preserveFocus?: boolean;
+  onFocusChange?: HomeViewOptions["onComposerFocusChange"];
 };
 
 function hasEnterShortcutModifier(event: ReactKeyboardEvent<HTMLTextAreaElement>): boolean {
@@ -161,6 +166,9 @@ export function ChatComposer({
   onCancelStream,
   stopLabel,
   textareaRef,
+  groupRef,
+  preserveFocus,
+  onFocusChange,
 }: ChatComposerProps): ReactElement {
   const options = useComposerOptions();
   const canSend = sendEnabled && !onAnswerQuestion;
@@ -191,6 +199,9 @@ export function ChatComposer({
   const skillPickerListId = useId();
   const skillPillsDescriptionId = useId();
   const composerTextareaRef = textareaRef ?? internalTextareaRef;
+  const internalGroupRef = useRef<HTMLDivElement>(null);
+  const composerGroupRef = groupRef ?? internalGroupRef;
+  const inputFocused = useRef(false);
   const {
     composerTextareaHeight,
     setComposerTextareaHeight,
@@ -199,6 +210,21 @@ export function ChatComposer({
     resetComposerTextareaHeight
   } = useComposerTextareaHeight(composerTextareaRef);
   const hardInputDisabled = lockedDuringRun || !isLoggedIn || !hasSelectedWorkspace || isInputLocked;
+  const placeholder = (isStreaming ? options.runningPlaceholder : options.placeholder) ?? composerPlaceholder;
+  const namedGroup = hardInputDisabled && Boolean(groupRef || preserveFocus);
+  useLayoutEffect(() => {
+    if (!preserveFocus) return;
+    const field = composerTextareaRef.current;
+    const group = composerGroupRef.current;
+    if (!field || !group) return;
+    const { activeElement, body } = field.ownerDocument;
+    // Disabling a focused textarea may move focus to the body during the commit.
+    if (hardInputDisabled && inputFocused.current && (activeElement === field || activeElement === body)) {
+      focusComposer(field, group);
+    } else if (!hardInputDisabled && activeElement === group) {
+      focusComposer(field, group);
+    }
+  }, [composerGroupRef, composerTextareaRef, hardInputDisabled, preserveFocus]);
   const submitLocked = isSubmitPending || isResolvingSkills || isSubmitInFlight || isReadingAttachments;
   const attachmentInteractionsLocked = !canAttach || hardInputDisabled || submitLocked;
   const modalities = availableModels.find(model => model.id === effectiveModelId)?.inputModalities;
@@ -225,6 +251,8 @@ export function ChatComposer({
   const approvalModeSelectionDisabled = !canEditApprovalModeSelection;
 
   const handleComposerFocusCapture = (event: ReactFocusEvent<HTMLDivElement>): void => {
+    inputFocused.current = event.target.isSameNode(composerTextareaRef.current);
+    onFocusChange?.(inputFocused.current ? "input" : event.target === event.currentTarget ? "group" : "control", messageHistoryScopeKey ?? "");
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
       return;
     }
@@ -362,6 +390,7 @@ export function ChatComposer({
   };
 
   const shouldRestoreComposerFocusAfterSubmit = (): boolean => {
+    if (preserveFocus) return false;
     const textarea = composerTextareaRef.current;
     const activeElement = textarea?.ownerDocument.activeElement ?? document.activeElement;
     if (!activeElement) {
@@ -700,13 +729,20 @@ export function ChatComposer({
       />}
       {activeWork}
       <div
+        ref={composerGroupRef}
         className="composer-shell mx-auto w-full max-w-[var(--chat-column-max-width)]"
+        role={namedGroup ? "group" : undefined}
+        aria-label={namedGroup ? placeholder || "Composer" : undefined}
         tabIndex={-1}
         data-dragging={isDraggingImage ? "true" : "false"}
         data-focused={isFocused ? "true" : "false"}
         onFocusCapture={handleComposerFocusCapture}
         onBlurCapture={(event) => {
+          const field = composerTextareaRef.current;
+          if (preserveFocus && field?.disabled && event.target.isSameNode(field) && !event.relatedTarget) return;
+          inputFocused.current = false;
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            onFocusChange?.("outside", messageHistoryScopeKey ?? "");
             setIsFocused(false);
           }
         }}
@@ -790,7 +826,7 @@ export function ChatComposer({
             onKeyUp={syncSelectionFromCurrentTextarea}
             onSelect={syncSelectionFromCurrentTextarea}
             onFocus={syncSelectionFromCurrentTextarea}
-            placeholder={(isStreaming ? options.runningPlaceholder : options.placeholder) ?? composerPlaceholder}
+            placeholder={placeholder}
             disabled={hardInputDisabled}
             className="composer-textarea"
             style={composerTextareaHeight === null ? undefined : { height: composerTextareaHeight }}
@@ -856,7 +892,11 @@ export function ChatComposer({
               type="button"
               size="icon"
               className={`composer-send${showStopAction ? " stop" : ""}`}
-              onClick={showStopAction ? onCancelStream : submitComposer}
+              onClick={() => {
+                if (preserveFocus) focusComposer(composerTextareaRef.current, composerGroupRef.current);
+                if (showStopAction) onCancelStream();
+                else submitComposer();
+              }}
               disabled={showStopAction ? false : hardInputDisabled || !canSend || Boolean(fileModelError) || submitLocked}
               data-testid={showStopAction ? "cancel-chat" : "send-chat"}
               aria-label={showStopAction ? stopLabel ?? "Stop" : "Send"}

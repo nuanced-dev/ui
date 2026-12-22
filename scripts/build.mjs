@@ -38,7 +38,8 @@ for (const source of [
   "docs/mountFileEditor.tsx", "docs/markdownEditor.ts", "docs/suggestionsEditor.ts", "docs/diagramRendering.ts",
   "assets/favicon-48.png", "assets/mark-gradient-flat.svg", "docs/DocumentFooter.tsx",
   "docs/HomeSplit.tsx", "docs/SettingsLayout.tsx", "thread/features/chat/components/ChatComposer.tsx",
-  "thread/features/localThread/LocalThreadPane.tsx", "detent/ui/CommandButton.tsx",
+  "thread/features/chat/homeView.ts", "thread/features/chat/useTranscriptScroll.ts",
+  "thread/features/localThread/LocalThreadPane.tsx", "detent/ui/CommandButton.tsx", "docs/Suggestions.tsx",
 ]) {
   if (!inputs[`src/${source}`]?.bytesInOutput) throw new Error(`Missing implementation: ${source}`);
 }

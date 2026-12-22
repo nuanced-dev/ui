@@ -1,6 +1,6 @@
 # Nuanced UI
 
-`@nuanced/ui` 0.1.1 contains the React components shared by Mew, Docs and Desktop.
+`@nuanced/ui` 0.1.2 contains the React components shared by Mew, Docs and Desktop.
 It includes Home, priorities, the thread and composer, a CodeMirror Markdown
 editor with inline suggestions, split panes, document controls and settings.
 The host provides data, storage and privileged operations.
@@ -13,17 +13,18 @@ Choose a reviewed commit and keep that revision with your consumer lockfile.
 ```sh
 git clone https://github.com/nuanced-dev/ui.git
 cd ui
+git checkout --detach "${UI_REVISION:?Set UI_REVISION to the reviewed commit}"
 npm ci --ignore-scripts --no-audit --no-fund
 npm run build
 npm pack --ignore-scripts
 ```
 
-The result is `nuanced-ui-0.1.1.tgz`. Copy the tarball to your React application
+The result is `nuanced-ui-0.1.2.tgz`. Copy the tarball to your React application
 and install it there. The package is private to npm and is distributed through
 this repository.
 
 ```sh
-npm install ./nuanced-ui-0.1.1.tgz react@19.2.4 react-dom@19.2.4
+npm install ./nuanced-ui-0.1.2.tgz react@19.2.4 react-dom@19.2.4
 ```
 
 Use an ESM browser bundler with CSS imports and dynamic imports. Keep one copy
@@ -104,6 +105,41 @@ file access, choose a save location, open external links or execute actions.
 Use the optional `previews` adapter only for authorized files. An HTML preview
 uses a sandboxed frame with scripts disabled.
 
+### Home focus and reading position
+
+`HomeThreads` and `LocalThreadPane` accept an optional `view` of type
+`HomeViewOptions`. For a split pane, create a stable ref and pass the options
+to the mounted component.
+
+```tsx
+import { createRef } from "react";
+import type { HomeView, HomeViewOptions } from "@nuanced/ui";
+
+const home = createRef<HomeView>();
+const view: HomeViewOptions = {
+  ref: home,
+  preserveComposerFocus: true,
+  preserveTranscriptPosition: true,
+};
+```
+
+- With `preserveComposerFocus`, sending a message keeps focus in the composer.
+  While the input is disabled the named group takes focus, so Enter cannot
+  activate Stop. Returning to the enabled input respects focus changes to
+  another control. Use `home.current?.focusComposer()` for an explicit return.
+  `onComposerFocusChange(focus, conversationKey)` reports `input`, `group`,
+  `control` or `outside`.
+- `preserveTranscriptPosition` follows the end through resizes if the reader
+  was within one pixel of it. Otherwise it holds the visible message in place.
+  `onTranscriptScroll(position)` reports the conversation key, dimensions,
+  scroll offset, end state and visible anchor when available.
+  `home.current?.scrollToBottom()` explicitly resumes following.
+- Before opening a pane, keep `const saved = home.current?.capturePosition()`.
+  After the return layout commits, call
+  `if (saved) home.current?.restorePosition(saved)`. Pass the original object
+  in memory. It contains coordinates only. A different conversation refuses
+  the restore, and a changed draft skips selection and input scroll restoration.
+
 ## Editor and layout
 
 - Give `FileEditor` a stable, unique `fileId` and echo `onChange(text, anchors)`
@@ -111,17 +147,37 @@ uses a sandboxed frame with scripts disabled.
   Pass `createEditorHistory()` to `history` for a bounded per-host history across
   file switches. `Editor`, `EditorView`, `captureAnchor`, `undo`, `redo` and
   `runEditCommand` share the editor runtime.
+- `FileEditor` accepts `viewRef` for the mounted CodeMirror `EditorView`,
+  `scrollRef` for the document scroll container and
+  `onSelectionChange(passage)` for the current selection. An empty or
+  whitespace-only selection reports `undefined`. Both refs clear on unmount.
 - Provide `suggestions` for annotation callbacks. Its optional synchronous
   `verifyEdit(threadId, range, content, replacement)` receives the final resolved
   UTF-16 range in LF-normalized text immediately before an edit. When supplied,
   it must return `true` to proceed. Check identity, current text and range against
   the approved passage. Document mentions, people and media have explicit
   providers or support callbacks.
+- To disable Accept before activation, supply a pure
+  `suggestions.getEditDisabledReason(candidate)`. The candidate contains
+  `threadId`, `editId`, `range`, `content` and `replacement`. Return a short
+  plain-text explanation for an invalid edit or `undefined` for an available
+  edit. A thrown check disables Accept. Reject stays available in editable
+  reviews. Refresh the callback when host eligibility changes. The editor
+  rechecks on activation, then calls `verifyEdit` as the final guard. Keep
+  side effects such as error reporting in that final guard.
+- For unposted text, pass a scoped `EditorDraftStore` as `suggestions.drafts`.
+  Its synchronous `read(target)` and `write(target, text)` distinguish a
+  comment by file, passage and optional content hash, or a reply by file,
+  thread and optional edit ID. Keep the original whitespace. With a store,
+  Escape and outside dismissal retain drafts. An empty write clears the
+  draft after posting or explicit discard. See the
+  [typed review consumer](test/consumer/review.tsx) for both callbacks.
 - For imperative hosts, `mountFileEditor(element, { fileId, content, change, error, verifyEdit, finishReview })`
   returns `selection()`, `suggest(passage, replacement)`, `history("undo" | "redo")`
   and `destroy()`. The suggestion ID returned by `suggest` identifies the edit
   thread for the guard. Supply `finishReview(threadId)` to clear host review
-  state after acceptance, rejection or completion. A failed check leaves the
+  state after acceptance, rejection or completion. The same optional
+  `getEditDisabledReason` and `drafts` fields go on the host. A failed check leaves the
   review open. The adapter generates an ID if `fileId` is omitted. Dispose on close.
 - Give `.workspace.home-split` a definite height and place `.home-slot`,
   `HomeDivider` and `.workspace-content` inside it. Put `BesideToolbar` first in the

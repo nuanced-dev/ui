@@ -1,18 +1,16 @@
 import { undo, redo } from "@codemirror/commands";
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
+import { createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { captureAnchor } from "../shared/commentAnchors.js";
 import type { FileEditor, FileEditorHost, Passage } from "../shared/fileEditor.js";
 import type { CommentMessage, CommentThread } from "../shared/types.js";
-import type { EditorThreads } from "./Editor.js";
+import { selectedPassage, type EditorThreads } from "./Editor.js";
 import { FileEditor as FileEditorComponent } from "./FileEditor.js";
 
 export function mountFileEditor(container: HTMLElement, host: FileEditorHost): FileEditor {
   const root = createRoot(container);
-  const view = () => {
-    const element = container.querySelector<HTMLElement>(".cm-editor");
-    return element && EditorView.findFromDOM(element);
-  };
+  const view = createRef<EditorView>();
   const fileId = host.fileId ?? crypto.randomUUID();
   let content = host.content;
   let list: CommentThread[] = [];
@@ -45,7 +43,9 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
   function render() {
     const suggestions: EditorThreads = {
       list,
+      getEditDisabledReason: host.getEditDisabledReason,
       verifyEdit: host.verifyEdit,
+      drafts: host.drafts,
       onCreate: async ({ from, to, content }, text) => create({ from, to, quote: content.slice(from, to) },
         { from: "user", text, at: new Date().toISOString() }),
       onReply: async (id, text) => {
@@ -63,7 +63,7 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
       onComplete: id => update(id, () => ({ status: "completed" })),
       onReanchor: () => undefined
     };
-    root.render(<FileEditorComponent fileId={fileId} diagrams={host.diagrams} styleNonce={host.styleNonce} content={content} suggestions={suggestions} onError={host.error} onChange={next => {
+    root.render(<FileEditorComponent fileId={fileId} viewRef={view} diagrams={host.diagrams} styleNonce={host.styleNonce} content={content} suggestions={suggestions} onError={host.error} onChange={next => {
       content = next;
       host.change(next);
       render();
@@ -73,11 +73,8 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
   render();
   return {
     selection() {
-      const state = view()?.state;
-      if (!state || state.selection.main.empty) return undefined;
-      const { from, to } = state.selection.main;
-      const quote = state.sliceDoc(from, to).trimEnd();
-      return quote ? { from, to: from + quote.length, quote } : undefined;
+      const editor = view.current;
+      return editor ? selectedPassage(editor) : undefined;
     },
     suggest(passage, replacement) {
       return create(passage, {
@@ -86,7 +83,7 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
       });
     },
     history(action) {
-      const editor = view();
+      const editor = view.current;
       if (!editor) return false;
       editor.focus();
       return action === "undo" ? undo(editor) : redo(editor);

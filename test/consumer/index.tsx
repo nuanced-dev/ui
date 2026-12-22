@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { createReview } from "./review";
 import {
   BesideToolbar, CommandButton, DocumentFooter, EditorView, FileEditor, GLOBAL_HOME_WORKSPACE_ID,
   HomeDivider, HomeThreads, Icon, SettingsPage, SettingsRow, SettingsSection,
   captureAnchor, connectHost, createDraftStore, createEditorHistory,
   mountFileEditor, redo, setStyleNonce, undo,
   type HomeRequest, type HomeThreadState, type HomeThreadUi, type PriorityList, type ThreadTarget, type VerifyEdit,
+  type ComposerFocus, type HomeView, type HomeViewOptions, type TranscriptPosition,
 } from "@nuanced/ui";
 import "@nuanced/ui/style.css";
 import "./consumer.css";
@@ -19,6 +21,17 @@ const calls: HomeRequest[] = [];
 const events = new Set<(event: { scope: string }) => void>();
 let priorities: PriorityList = { revision: "r1", items: [{ id: "a", title: "Read draft", done: false, target: project }] };
 let running = false;
+let failed = false;
+let rows = 0;
+const tracked = document.documentElement.hasAttribute("data-view");
+const focus: [ComposerFocus, string][] = [];
+const positions: TranscriptPosition[] = [];
+const homeView = createRef<HomeView>();
+const options: HomeViewOptions = {
+  ref: homeView, preserveComposerFocus: true, preserveTranscriptPosition: true,
+  onComposerFocusChange: (state, key) => focus.push([state, key]),
+  onTranscriptScroll: position => positions.push(position),
+};
 let pendingPrompt: HomeThreadUi["pendingPrompt"];
 let release: (() => void) | undefined;
 const diagrams = document.documentElement.hasAttribute("data-diagrams");
@@ -45,7 +58,11 @@ function snapshot(target: ThreadTarget = home): HomeThreadState {
         isArchived: false, createdAt: time, lastModified: time },
       ui: {
         isStreaming: running, activeRequestId: running ? "pending" : undefined, pendingPrompt,
-        chatMessages: [{ id: "response", kind: "text", role: "assistant", timestamp: time,
+        codexBanner: failed ? "Request failed" : undefined,
+        chatMessages: [...Array.from({ length: atHome ? rows : 0 }, (_, index) => ({
+          id: "row-" + index, kind: "text" as const, role: index % 2 ? "user" as const : "assistant" as const,
+          timestamp: time, content: "Row " + index + ". " + "Wrap the text as the available space changes. ".repeat(4),
+        })), { id: "response", kind: "text", role: "assistant", timestamp: time,
           content: diagram ? "```mermaid\nflowchart LR\nA --> B\n```" : atHome ? "A **draft** is ready." : "Project response" }],
       },
       modelState: {
@@ -67,6 +84,10 @@ const host = connectHost({
         }
         return { ok: true, value: snapshot(input.target) };
       case "home-thread-act":
+        if (tracked && input.action.action === "send") {
+          failed = false;
+          running = true;
+        }
         if (input.action.action === "cancel" || input.action.action === "input") {
           running = false;
           pendingPrompt = undefined;
@@ -110,7 +131,7 @@ function Consumer({ allowFollowUp = false }: { allowFollowUp?: boolean }) {
   return <>
     <div className="workspace home-split">
       <div className="home-slot"><div>
-        <HomeThreads host={host} drafts={drafts} appName="Workspace"
+        <HomeThreads host={host} drafts={drafts} appName="Workspace" view={tracked ? options : undefined}
           toolbar={false} actions={<div className="host-actions">Workspace</div>}
           openThread={target => { results.open = target.workspaceId + "/" + target.threadId; host.selectThread(target); }}
           composer={{
@@ -149,6 +170,11 @@ function view(selector: string) {
 const root = createRoot(document.getElementById("root")!);
 root.render(<Consumer />);
 Object.assign(window, { fixture: {
+  review: createReview(root, styleNonce),
+  homeView, positions, focus,
+  finish: (failure: boolean) => { failed = failure; running = false; refresh(); },
+  messages: (count: number) => { rows = count; refresh(); },
+  project: () => host.selectThread(project),
   calls, errors, results, verified, finished, adapter, view, undo, redo, captureAnchor, drafts, events,
   back: () => host.selectThread(home),
   slow: () => host.selectThread({ workspaceId: "other", threadId: "work" }),

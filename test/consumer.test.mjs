@@ -5,8 +5,10 @@ import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright-core";
 import { externalConsumer } from "./package.mjs";
+import { checkReview } from "./review.mjs";
+import { checkHomeView } from "./home-view.mjs";
 
-async function openConsumer(t, dir, diagrams = false) {
+async function openConsumer(t, dir, { diagrams = false, view = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 840 }, serviceWorkers: "block" });
@@ -24,7 +26,7 @@ async function openConsumer(t, dir, diagrams = false) {
     }
     if (pathname === "/") {
       return route.fulfill({ contentType: "text/html", headers: { "Content-Security-Policy": policy },
-        body: `<!doctype html><html data-theme="dark" ${diagrams ? "data-diagrams" : ""}><meta charset="utf-8"><meta name="style-nonce" content="${nonce}">
+        body: `<!doctype html><html data-theme="dark" ${diagrams ? "data-diagrams" : ""} ${view ? "data-view" : ""}><meta charset="utf-8"><meta name="style-nonce" content="${nonce}">
           <link rel="stylesheet" href="index.css"><div id="root"></div><div id="adapter"></div>
           <script type="module" src="index.js"></script></html>` });
     }
@@ -263,8 +265,11 @@ test("packed UI works from a clean external React application", async t => {
     assert.equal(await page.locator(".assistant-diagram-block").count(), 0);
   });
 
+  await checkReview(t, () => openConsumer(t, dir));
+  await checkHomeView(t, () => openConsumer(t, dir, { view: true }));
+
   await t.test("opted-in Mermaid resolves lazily and draws locally", async subtest => {
-    const page = await openConsumer(subtest, dir, true);
+    const page = await openConsumer(subtest, dir, { diagrams: true });
     const diagram = page.locator(".assistant-diagram-block");
     await diagram.waitFor();
     await page.waitForFunction(() => document.querySelector(".assistant-diagram-block")?.dataset.diagramState !== "pending");

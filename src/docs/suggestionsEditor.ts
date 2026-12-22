@@ -1,4 +1,4 @@
-import type { VerifyEdit } from "../shared/fileEditor.js";
+import type { EditDisabledReason, VerifyEdit } from "../shared/fileEditor.js";
 import { convertMarkdownToMdx } from "../shared/mdx/convert.js";
 import { suggestionPreview, previewClass, type PreviewPart } from "./suggestionPreview.js";
 import { captureAnchor, recoverAnchor } from "../shared/commentAnchors.js";
@@ -29,9 +29,15 @@ export interface PendingEdit {
   insert: string;
   chunks: Chunk[];
   applied?: boolean;
+  disabledReason?: string;
 }
 
-interface State {
+interface EditPolicy {
+  getEditDisabledReason?: EditDisabledReason;
+  readOnly?: boolean;
+}
+
+interface State extends EditPolicy {
   anchors: Anchor[];
   edits: PendingEdit[];
   variant: ThreadVariant;
@@ -40,7 +46,8 @@ interface State {
   accepted: ReadonlySet<string>;
 }
 
-export const setThreads = StateEffect.define<{ threads: CommentThread[]; variant: ThreadVariant; contentHash?: string }>();
+export const setThreads = StateEffect.define<EditPolicy & { threads: CommentThread[]; variant: ThreadVariant; contentHash?: string }>();
+const disableEdit = StateEffect.define<{ threadId: string; editId: string; reason: string }>();
 export const setActiveThread = StateEffect.define<string | undefined>();
 const setFlash = StateEffect.define<{ from: number; to: number } | undefined>();
 const markAccepted = StateEffect.define<string>();
@@ -187,10 +194,25 @@ function editsFor(doc: Text, anchors: Anchor[], previous: PendingEdit[]): Pendin
   });
 }
 
+function disabledReason(pending: PendingEdit, doc: Text, check?: EditDisabledReason): string | undefined {
+  if (!pending.range || !check) return;
+  const fallback = "This edit can’t be verified. Reject it and select the passage again.";
+  try {
+    const reason = check({
+      threadId: pending.threadId, editId: pending.edit.id,
+      range: { ...pending.range }, content: doc.toString(), replacement: pending.insert,
+    });
+    if (reason === undefined) return;
+    return typeof reason === "string" && reason.trim() ? reason : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const threadState = StateField.define<State>({
   create: () => ({ anchors: [], edits: [], variant: "margin", accepted: new Set() }),
   update(value, tr) {
-    let { anchors, edits, variant, active, flash, accepted } = value;
+    let { anchors, edits, variant, active, flash, accepted, getEditDisabledReason, readOnly } = value;
     if (tr.docChanged) {
       const external = tr.isUserEvent("external");
       let previousText: string | undefined;
@@ -230,6 +252,8 @@ export const threadState = StateField.define<State>({
     for (const effect of tr.effects) {
       if (effect.is(setThreads)) {
         variant = effect.value.variant;
+        getEditDisabledReason = effect.value.getEditDisabledReason;
+        readOnly = effect.value.readOnly;
         anchors = effect.value.threads.map((thread) => resolve(tr.state.doc, thread, anchors.find((anchor) => anchor.thread.id === thread.id), effect.value.contentHash));
         edits = editsFor(tr.state.doc, anchors, edits);
         if (active && !anchors.some((anchor) => anchor.thread.id === active)) active = undefined;
@@ -238,12 +262,26 @@ export const threadState = StateField.define<State>({
       if (effect.is(setFlash)) flash = effect.value;
       if (effect.is(markAccepted)) accepted = new Set([...accepted, effect.value]);
     }
+    if (edits !== value.edits && (getEditDisabledReason || tr.state.readOnly)) {
+      edits = edits.map(edit => ({
+        ...edit,
+        disabledReason: disabledReason(edit, tr.state.doc, getEditDisabledReason) ??
+          (edit.range && tr.state.readOnly ? "This document is read-only." : undefined),
+      }));
+    }
+    for (const effect of tr.effects) {
+      if (effect.is(disableEdit)) {
+        const { threadId, editId, reason } = effect.value;
+        edits = edits.map(edit => edit.threadId === threadId && edit.edit.id === editId
+          ? { ...edit, disabledReason: reason } : edit);
+      }
+    }
     const acceptedHere = (pending: PendingEdit) => accepted.has(acceptedKey(pending.threadId, pending.edit.id));
     if (accepted.size && edits.some((pending) => acceptedHere(pending) && (pending.range || !pending.applied))) {
       edits = edits.map((pending) => (acceptedHere(pending) ? { threadId: pending.threadId, edit: pending.edit, at: pending.at, insert: pending.insert, chunks: [], applied: true } : pending));
     }
     if (anchors === value.anchors && edits === value.edits && variant === value.variant && active === value.active && flash === value.flash && accepted === value.accepted) return value;
-    return { anchors, edits, variant, active, flash, accepted };
+    return { anchors, edits, variant, active, flash, accepted, getEditDisabledReason, readOnly };
   },
   provide: (field) => EditorView.decorations.from(field, (value) => decorations(value)),
 });
@@ -272,36 +310,46 @@ class Insertion extends WidgetType {
   }
 }
 
+let nextReasonId = 0;
+
 class EditControls extends WidgetType {
-  constructor(readonly threadId: string, readonly editId: string) {
+  constructor(readonly threadId: string, readonly editId: string, readonly reason?: string) {
     super();
   }
   eq(other: EditControls) {
-    return other.threadId === this.threadId && other.editId === this.editId;
+    return other.threadId === this.threadId && other.editId === this.editId && other.reason === this.reason;
   }
   toDOM(view: EditorView) {
     const box = document.createElement("span");
     box.className = "sg-edit-controls";
     box.dataset.thread = this.threadId;
     box.contentEditable = "false";
+    const explanation = document.createElement("span");
+    if (this.reason) {
+      explanation.id = `sg-edit-reason-${++nextReasonId}`;
+      explanation.className = "sg-edit-reason";
+      explanation.setAttribute("role", "status");
+      explanation.textContent = this.reason;
+    }
     const button = (label: string, className: string, run: () => void) => {
       const element = document.createElement("button");
       element.type = "button";
       element.className = className;
       element.textContent = label;
       element.setAttribute("aria-label", `${label} edit`);
+      if (this.reason) element.setAttribute("aria-describedby", explanation.id);
       element.addEventListener("mousedown", (event) => event.preventDefault());
       element.addEventListener("click", (event) => {
         event.preventDefault();
-        run();
+        if (!element.disabled && element.isConnected) run();
       });
       return element;
     };
     const actions = view.state.facet(editActions);
-    box.append(
-      button("Accept", "sg-edit-accept tactile-button tactile-success", () => actions?.accept(this.threadId, this.editId)),
-      button("Reject", "sg-edit-reject tactile-button tactile-raised", () => actions?.reject(this.threadId, this.editId)),
-    );
+    const accept = button("Accept", "sg-edit-accept tactile-button tactile-success", () => actions?.accept(this.threadId, this.editId));
+    accept.disabled = Boolean(this.reason);
+    box.append(accept, button("Reject", "sg-edit-reject tactile-button tactile-raised", () => actions?.reject(this.threadId, this.editId)));
+    if (this.reason) box.append(explanation);
     return box;
   }
   ignoreEvent() {
@@ -309,7 +357,7 @@ class EditControls extends WidgetType {
   }
 }
 
-function decorations({ anchors, edits, variant, active, flash }: State): DecorationSet {
+function decorations({ anchors, edits, variant, active, flash, readOnly }: State): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   for (const anchor of anchors) {
     if (anchor.gone || anchor.thread.status !== "open") continue;
@@ -326,7 +374,10 @@ function decorations({ anchors, edits, variant, active, flash }: State): Decorat
       if (chunk.kind === "delete" && chunk.to > chunk.from) ranges.push(Decoration.mark({ class: `sg-del${on ? " is-active" : ""}`, attributes: { "data-thread": pending.threadId } }).range(chunk.from, chunk.to));
       if (chunk.kind === "insert") ranges.push(Decoration.widget({ widget: new Insertion(chunk.preview, pending.threadId, on), side: 1 }).range(chunk.at));
     }
-    ranges.push(Decoration.widget({ widget: new EditControls(pending.threadId, pending.edit.id), side: 2 }).range(pending.range.to));
+    if (!readOnly) {
+      const widget = new EditControls(pending.threadId, pending.edit.id, pending.disabledReason);
+      ranges.push(Decoration.widget({ widget, side: 2 }).range(pending.range.to));
+    }
   }
   if (flash && flash.to > flash.from) ranges.push(Decoration.mark({ class: "sg-flash" }).range(flash.from, flash.to));
   return Decoration.set(ranges, true);
@@ -387,8 +438,16 @@ export function acceptEdit(view: EditorView, id: string, editId: string, verify?
   const state = view.state;
   const { from, to } = pending.range;
   const { insert } = pending;
-  if (state.readOnly) return undefined;
-  if (verify && (verify(id, { from, to }, state.doc.toString(), insert) !== true || view.state !== state)) return undefined;
+  const review = state.field(threadState);
+  if (state.readOnly || review.readOnly || pending.disabledReason) return undefined;
+  const reason = disabledReason(pending, state.doc, review.getEditDisabledReason);
+  if (!view.dom.isConnected || view.state !== state) return;
+  if (reason) {
+    view.dispatch({ effects: disableEdit.of({ threadId: id, editId, reason }) });
+    return;
+  }
+  if (verify && verify(id, { from, to }, state.doc.toString(), insert) !== true) return;
+  if (!view.dom.isConnected || view.state !== state) return;
   const anchor = anchorOf(view, id);
   const changes = view.state.changes(pending.chunks.map((chunk) => (chunk.kind === "delete" ? { from: chunk.from, to: chunk.to } : { from: chunk.at, insert: chunk.text })));
   view.dispatch({

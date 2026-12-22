@@ -1,5 +1,6 @@
 import { CommandButton } from "../detent/ui/CommandButton.js";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import type { EditorDraftStore, EditorDraftTarget } from "../shared/fileEditor.js";
 import type { CommentMessage, CommentThread, EditProposal, Person } from "../shared/types.js";
 import { latestAgentMessageIndex } from "../shared/commentAgents.js";
 import type { ClosingState, ClosingThreads } from "./closingThreads.js";
@@ -7,7 +8,7 @@ import { useMentionPicker } from "./mentionPeople.js";
 import { Icon } from "./icons.js";
 import { MessageText } from "./Markdown.js";
 import { suggestionPreview, previewClass } from "./suggestionPreview.js";
-import { diffEdit } from "./suggestionsEditor.js";
+import { diffEdit, type PendingEdit } from "./suggestionsEditor.js";
 import { commentAuthorLabel } from "../shared/commentAuthors.js";
 import { usePeople } from "./people.js";
 import { MessageAuthorAvatar } from "./commentAuthorAvatar.js";
@@ -17,78 +18,113 @@ import { ReattachPassage, type ReattachControls } from "./ReattachPassage.js";
 const NOTE_GAP = 10;
 const DOT_STACK = 9;
 
-const replyDrafts = new Map<string, string>();
-
-export function discardReplyDraft(draftKey: string): void {
-  replyDrafts.delete(draftKey);
+export function memoryDrafts(): EditorDraftStore {
+  const held = new Map<string, string>();
+  return {
+    read: target => held.get(JSON.stringify(target)),
+    write(target, text) {
+      const key = JSON.stringify(target);
+      if (text) held.set(key, text);
+      else held.delete(key);
+    },
+  };
 }
 
 export const REPLY_PLACEHOLDER = "Reply…";
 export const COMMENT_PLACEHOLDER = "Comment…";
 
-export function ReplyBox({ thread, draftKey, onReply, label, placeholder = REPLY_PLACEHOLDER, autoFocus, onDraftChange }: {
+function readDraft(drafts: EditorDraftStore, target: EditorDraftTarget) {
+  try {
+    return { text: drafts.read(target) ?? "" };
+  } catch {
+    return { text: "", error: "Couldn’t read this draft." };
+  }
+}
+
+export function ReplyBox({ thread, drafts, target, onReply, label, placeholder = REPLY_PLACEHOLDER, autoFocus, onDraftChange }: {
   thread?: CommentThread;
-  draftKey: string;
+  drafts: EditorDraftStore;
+  target: EditorDraftTarget;
   onReply: (text: string, mentions: Person[]) => Promise<boolean>;
   label?: string;
   placeholder?: string;
   autoFocus?: boolean;
   onDraftChange?: (text: string) => void;
 }) {
-  const [text, setText] = useState(() => replyDrafts.get(draftKey) ?? "");
+  const [initial] = useState(() => readDraft(drafts, target));
+  const [text, setText] = useState(initial.text);
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState(initial.error);
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => onDraftChange?.(text), [text, onDraftChange]);
   const change = (next: string) => {
     setText(next);
-    if (next) replyDrafts.set(draftKey, next);
-    else replyDrafts.delete(draftKey);
+    try {
+      drafts.write(target, next);
+      setError(undefined);
+    } catch {
+      setError("Couldn’t save this draft.");
+    }
   };
   const picker = useMentionPicker({ text, setText: change, input });
   const send = async () => {
     if (!text.trim() || sending) return;
     setSending(true);
-    const sent = await onReply(text.trim(), picker.mentions(text.trim()));
-    setSending(false);
-    if (sent) {
-      change("");
-      picker.reset();
+    try {
+      const sent = await onReply(text.trim(), picker.mentions(text.trim()));
+      if (sent) {
+        // A later mount can already have a new draft while this post is in flight.
+        const latest = readDraft(drafts, target);
+        if (latest.text === text) change("");
+        else {
+          setText("");
+          setError(latest.error);
+        }
+        picker.reset();
+      }
+    } catch {
+      setError("Couldn’t post. Your draft is still here.");
+    } finally {
+      setSending(false);
     }
   };
   return (
-    <form
-      className={`sg-reply ${text ? "has-draft" : ""}`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send();
-      }}
-    >
-      <textarea
-        ref={input}
-        {...picker.inputProps}
-        className="sg-reply-input"
-        rows={1}
-        aria-label={label ?? `Reply in thread: ${thread?.messages[0]?.text ?? ""}`}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        enterKeyHint="send"
-        value={text}
-        disabled={sending}
-        onChange={(event) => { change(event.target.value); picker.track(); }}
-        onKeyDown={(event) => {
-          if (picker.onKeyDown(event)) return;
-          if (event.key === "Escape") event.currentTarget.blur();
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void send();
-          }
+    <>
+      <form
+        className={`sg-reply ${text ? "has-draft" : ""}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
         }}
-      />
-      <CommandButton variant="embedded" type="submit" className="sg-send tactile-button" aria-label={thread ? "Send reply" : "Send comment"} title="Send" disabled={sending || !text.trim()}>
-        <Icon name="send" />
-      </CommandButton>
-      {picker.list}
-    </form>
+      >
+        <textarea
+          ref={input}
+          {...picker.inputProps}
+          className="sg-reply-input"
+          rows={1}
+          aria-label={label ?? `Reply in thread: ${thread?.messages[0]?.text ?? ""}`}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          enterKeyHint="send"
+          value={text}
+          disabled={sending}
+          onChange={(event) => { change(event.target.value); picker.track(); }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || picker.onKeyDown(event)) return;
+            if (event.key === "Escape") event.currentTarget.blur();
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <CommandButton variant="embedded" type="submit" className="sg-send tactile-button" aria-label={thread ? "Send reply" : "Send comment"} title="Send" disabled={sending || !text.trim()}>
+          <Icon name="send" />
+        </CommandButton>
+        {picker.list}
+      </form>
+      {error && <p className="sg-reply-failed" role="alert">{error}</p>}
+    </>
   );
 }
 
@@ -126,16 +162,19 @@ export function EditPreview({ edit }: { edit: EditProposal }) {
   );
 }
 
-export function EditLine({ edit, applies, applied, readOnly, onAccept, onReject }: {
+export function EditLine({ edit, pending, readOnly, onAccept, onReject }: {
   edit: EditProposal;
-  applies: boolean;
-  applied: boolean;
+  pending?: PendingEdit;
   readOnly?: boolean;
   onAccept: (editId: string) => void;
   onReject: (editId: string) => void;
 }) {
+  const statusId = useId();
+  const current = pending?.edit.id === edit.id ? pending : undefined;
+  const applies = Boolean(current?.range && !current.disabledReason);
+  const applied = current?.applied;
   const label = {
-    pending: applies ? "Suggested edit" : applied ? "Already in the document" : "Can’t apply to the text here",
+    pending: current?.disabledReason ?? (applies ? "Suggested edit" : applied ? "Already in the document" : "The passage changed. Reject this edit and select the passage again."),
     accepted: "Accepted",
     rejected: "Rejected",
     superseded: "Replaced by a newer edit",
@@ -144,15 +183,17 @@ export function EditLine({ edit, applies, applied, readOnly, onAccept, onReject 
   }[edit.status];
   return (
     <div className={`sg-edit is-${edit.status}${edit.status === "pending" && !applies ? (applied ? " is-applied" : " is-stale") : ""}`}>
-      <p className="sg-edit-status">
+      <p className="sg-edit-status" id={statusId} role="status">
         {edit.status === "accepted" && <Icon name="check" />}
         {label}
       </p>
       <EditPreview edit={edit} />
       {edit.status === "pending" && !readOnly && (
         <div className="sg-edit-actions">
-          {applies && <CommandButton variant="suggestion" className="is-primary tactile-button tactile-success" onClick={() => onAccept(edit.id)}>Accept</CommandButton>}
-          <CommandButton variant="suggestion" className="tactile-button tactile-raised" onClick={() => onReject(edit.id)}>Reject</CommandButton>
+          <CommandButton variant="suggestion" disabled={!applies} aria-describedby={!applies ? statusId : undefined}
+            className="is-primary tactile-button tactile-success" onClick={() => onAccept(edit.id)}>Accept</CommandButton>
+          <CommandButton variant="suggestion" aria-describedby={!applies ? statusId : undefined}
+            className="tactile-button tactile-raised" onClick={() => onReject(edit.id)}>Reject</CommandButton>
         </div>
       )}
     </div>
@@ -161,15 +202,15 @@ export function EditLine({ edit, applies, applied, readOnly, onAccept, onReject 
 
 export interface ThreadReveal { id: string; at: number; messageAt?: string; smooth?: boolean }
 
-export function ThreadBody({ thread, detached, selected, closing, applies, applied, draftKey, target, readOnly, onReply, onAccept, onReject, onFeedback, onComplete, onRetry, reattach }: {
+export function ThreadBody({ thread, detached, selected, closing, pending, drafts, fileId, target, readOnly, onReply, onAccept, onReject, onFeedback, onComplete, onRetry, reattach }: {
   thread: CommentThread;
   detached: boolean;
   reattach?: ReattachControls;
   selected: boolean;
   closing?: ClosingState;
-  applies: boolean;
-  applied: boolean;
-  draftKey: string;
+  pending?: PendingEdit;
+  drafts: EditorDraftStore;
+  fileId: string;
   target?: ThreadReveal;
   readOnly?: boolean;
   onReply?: (text: string, mentions: Person[]) => Promise<boolean>;
@@ -180,6 +221,7 @@ export function ThreadBody({ thread, detached, selected, closing, applies, appli
   onRetry?: () => Promise<boolean>;
 }) {
   const { me } = usePeople();
+  const draft: EditorDraftTarget = { kind: "reply", fileId, threadId: thread.id, editId: pending?.edit.id };
   const [retrying, setRetrying] = useState(false);
   const targetMessage = useRef<HTMLLIElement>(null);
   const [marked, setMarked] = useState<string>();
@@ -229,7 +271,7 @@ export function ThreadBody({ thread, detached, selected, closing, applies, appli
           ) : null}
         </div>
         <MessageText message={message} />
-        {message.edit && <EditLine edit={message.edit} applies={applies} applied={applied} readOnly={readOnly || Boolean(closing)} onAccept={onAccept} onReject={onReject} />}
+        {message.edit && <EditLine edit={message.edit} pending={pending} readOnly={readOnly || Boolean(closing)} onAccept={onAccept} onReject={onReject} />}
       </li>
     );
   };
@@ -265,7 +307,7 @@ export function ThreadBody({ thread, detached, selected, closing, applies, appli
       ) : thread.waitingSince ? (
         <p className="sg-typing"><i className="follow-dot is-reading" /> Nuanced is reading…</p>
       ) : null)}
-      {!closing && onReply && (selected ? <ReplyBox thread={thread} draftKey={draftKey} onReply={onReply} /> : <p className="sg-reply-hint">{REPLY_PLACEHOLDER}</p>)}
+      {!closing && onReply && (selected ? <ReplyBox key={JSON.stringify(draft)} thread={thread} drafts={drafts} target={draft} onReply={onReply} /> : <p className="sg-reply-hint">{REPLY_PLACEHOLDER}</p>)}
     </>
   );
 }
@@ -282,13 +324,13 @@ export interface ThreadHandlers {
   readOnly?: boolean;
 }
 
-export function ThreadNotes({ list, closing, tops, detached, applies, applied, variant, active, setHovered, selected, setSelected, documentId, reveal, handlers }: {
+export function ThreadNotes({ list, closing, tops, detached, edits, drafts, variant, active, setHovered, selected, setSelected, documentId, reveal, handlers }: {
   list: CommentThread[];
   closing?: ClosingThreads;
   tops: Map<string, number>;
   detached: Set<string>;
-  applies: Set<string>;
-  applied: Set<string>;
+  edits: PendingEdit[];
+  drafts: EditorDraftStore;
   variant: "margin" | "quiet";
   active?: string;
   setHovered: (id: string | undefined) => void;
@@ -300,6 +342,7 @@ export function ThreadNotes({ list, closing, tops, detached, applies, applied, v
 }) {
   const placed = list.filter((thread) => tops.has(thread.id) && !detached.has(thread.id)).sort((left, right) => tops.get(left.id)! - tops.get(right.id)!);
   const loose = list.filter((thread) => detached.has(thread.id));
+  const pending = new Map(edits.map(edit => [edit.threadId, edit]));
   const cards = useRef(new Map<string, HTMLElement>());
   const [offsets, setOffsets] = useState<Map<string, number>>(new Map());
   useLayoutEffect(() => {
@@ -344,9 +387,9 @@ export function ThreadNotes({ list, closing, tops, detached, applies, applied, v
       detached={detached.has(thread.id)}
       selected={isSelected}
       closing={closing?.get(thread.id)}
-      applies={applies.has(thread.id)}
-      applied={applied.has(thread.id)}
-      draftKey={`${documentId}:${thread.id}`}
+      pending={pending.get(thread.id)}
+      drafts={drafts}
+      fileId={documentId}
       target={reveal?.id === thread.id ? reveal : undefined}
       readOnly={handlers.readOnly}
       onReply={handlers.onReply && ((text, mentions) => handlers.onReply!(thread.id, text, mentions))}
@@ -361,33 +404,38 @@ export function ThreadNotes({ list, closing, tops, detached, applies, applied, v
 
   if (variant === "quiet") {
     const stacked = new Map<string, number>();
-    placed.forEach((thread, index) => {
-      const line = placed.filter((other) => tops.get(other.id) === tops.get(thread.id));
-      const position = placed.slice(0, index).filter((other) => tops.get(other.id) === tops.get(thread.id)).length;
+    const rows = [...placed, ...loose];
+    const top = (thread: CommentThread) => detached.has(thread.id) ? 0 : tops.get(thread.id) ?? 0;
+    rows.forEach((thread, index) => {
+      const line = rows.filter((other) => top(other) === top(thread));
+      const position = rows.slice(0, index).filter((other) => top(other) === top(thread)).length;
       stacked.set(thread.id, line.length > 1 ? (position - (line.length - 1) / 2) * DOT_STACK : 0);
     });
-    const opened = loose.find((thread) => thread.id === selected);
     return (
       <div className="sg-layer is-quiet">
-        {opened && (
-          <div className="sg-dot-row is-detached" data-thread={opened.id} style={{ top: 0 }}>
-            <div ref={detachedPopover} className="sg-note sg-thread is-popover" role="dialog" aria-label={opened.messages[0]?.text} onKeyDown={(event) => event.key === "Escape" && setSelected(undefined)}>
-              {body(opened, true)}
-            </div>
-          </div>
-        )}
-        {placed.map((thread) => (
-          <div key={thread.id} className="sg-dot-row" data-thread={thread.id} style={{ top: tops.get(thread.id)! + (stacked.get(thread.id) ?? 0) }}>
+        {rows.map((thread) => (
+          <div key={thread.id} className={`sg-dot-row${detached.has(thread.id) ? " is-detached" : ""}`} data-thread={thread.id}
+            style={{ top: top(thread) + (stacked.get(thread.id) ?? 0) }}
+            onKeyDown={event => {
+              if (selected !== thread.id || event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
+              event.preventDefault();
+              setSelected(undefined);
+              cards.current.get(thread.id)?.focus({ preventScroll: true });
+            }}>
             <CommandButton variant="embedded"
-              className={`sg-dot ${applies.has(thread.id) ? "has-edit" : ""} ${selected === thread.id ? "is-open" : ""}`}
-              aria-label={`Comment: ${thread.messages[0]?.text ?? ""}`}
+              ref={button => {
+                if (button) cards.current.set(thread.id, button);
+                else cards.current.delete(thread.id);
+              }}
+              className={`sg-dot ${pending.get(thread.id)?.range ? "has-edit" : ""} ${selected === thread.id ? "is-open" : ""}`}
+              aria-label={`${detached.has(thread.id) ? "Detached comment" : "Comment"}: ${thread.messages[0]?.text ?? ""}`}
               aria-expanded={selected === thread.id}
               onMouseEnter={() => setHovered(thread.id)}
               onMouseLeave={() => setHovered(undefined)}
               onClick={() => setSelected(selected === thread.id ? undefined : thread.id)}
             />
             {selected === thread.id && (
-              <div className={`sg-note sg-thread is-popover ${closing?.has(thread.id) ? `is-closing-resolved${closing.get(thread.id) === "fading" ? " is-fading" : ""}` : ""}`} role="dialog" aria-label={thread.messages[0]?.text} onKeyDown={(event) => event.key === "Escape" && setSelected(undefined)}>
+              <div ref={detached.has(thread.id) ? detachedPopover : undefined} className={`sg-note sg-thread is-popover ${closing?.has(thread.id) ? `is-closing-resolved${closing.get(thread.id) === "fading" ? " is-fading" : ""}` : ""}`} role="dialog" aria-label={thread.messages[0]?.text}>
                 {body(thread, true)}
               </div>
             )}

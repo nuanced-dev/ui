@@ -4,7 +4,8 @@ import { CommandButton } from "../detent/ui/CommandButton.js";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import type { EditDisabledReason, EditorDraftStore, EditorDraftTarget, Passage, VerifyEdit } from "../shared/fileEditor.js";
 import { findDocumentMatches, type DocumentSearchOptions, type DocumentSearchRange } from "../shared/documentSearch.js";
 import type { CommentThread, MappedCommentAnchor, Person, ReattachTarget } from "../shared/types.js";
 import { PASSAGE_CHANGED, recoverAnchor } from "../shared/commentAnchors.js";
@@ -16,13 +17,15 @@ import { Icon } from "./icons.js";
 import { fileText, imageDropZone, images, lineEndings, markdownEditorState, mediaControls, type VideoSupport, replaceDocument, setDocumentFormat, setLinkSupport, setWritingGuidance, videoSupport, type ExpandedImage, type ImageSupport, type MediaControls } from "./markdownEditor.js";
 import { ImageViewer } from "./ImageViewer.js";
 import { useClosingThreads } from "./closingThreads.js";
-import { COMMENT_PLACEHOLDER, discardReplyDraft, ReplyBox, ThreadNotes, type ThreadReveal } from "./Suggestions.js";
+import { COMMENT_PLACEHOLDER, memoryDrafts, ReplyBox, ThreadNotes, type ThreadReveal } from "./Suggestions.js";
 import { isAddCommentShortcut, measureSelectionButton, SelectionCommentButton, useDismissOnOutsidePointer } from "./selectionComment.js";
 import { commentDraftPassage, highlightCommentDraft } from "./commentDraftHighlight.js";
-import { acceptEdit, anchorOf, movedAnchors, setActiveThread, setThreads, threads as threadExtension, threadState } from "./suggestionsEditor.js";
+import { acceptEdit, anchorOf, movedAnchors, setActiveThread, setThreads, threads as threadExtension, threadState, type PendingEdit } from "./suggestionsEditor.js";
 
 export interface EditorThreads {
-  verifyEdit?: import("../shared/fileEditor.js").VerifyEdit;
+  getEditDisabledReason?: EditDisabledReason;
+  verifyEdit?: VerifyEdit;
+  drafts?: EditorDraftStore;
   list: CommentThread[];
   contentHash?: string;
   reveal?: ThreadReveal;
@@ -45,8 +48,17 @@ export interface EditorPassage extends DocumentSearchOptions, DocumentSearchRang
 }
 
 const REANCHOR_MS = 800;
+// Keep the original in-memory lifetime for named documents, including remounts.
+const documentDrafts = memoryDrafts();
 
-type CommentDraft = { id: number; from: number; to: number; top: number; quote: string };
+type CommentDraft = Passage & { id: number; top: number; target: EditorDraftTarget };
+
+export function selectedPassage(editor: EditorView): Passage | undefined {
+  const { from, to, empty } = editor.state.selection.main;
+  if (empty) return;
+  const quote = editor.state.doc.sliceString(from, to).trimEnd();
+  return quote ? { from, to: from + quote.length, quote } : undefined;
+}
 
 function keepReadingPosition(editor: EditorView, spec: TransactionSpec): void {
   const scroller = editor.dom.closest<HTMLElement>(".document-scroll");
@@ -92,6 +104,8 @@ export function Editor({
   diagrams = false,
   content,
   onChange,
+  viewRef,
+  onSelectionChange,
   documentId,
   onError,
   autoFocus = false,
@@ -112,6 +126,8 @@ export function Editor({
   diagrams?: boolean;
   content: string;
   onChange: (next: string, anchors?: MappedCommentAnchor[]) => void;
+  viewRef?: Ref<EditorView>;
+  onSelectionChange?: (passage: Passage | undefined) => void;
   documentId?: string;
   onError?: (message: string) => void;
   autoFocus?: boolean;
@@ -133,6 +149,8 @@ export function Editor({
   const emitted = useRef(content);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const selectionChange = useRef(onSelectionChange);
+  selectionChange.current = onSelectionChange;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const imageDocument = useRef(documentId).current;
@@ -148,8 +166,9 @@ export function Editor({
   }), []);
   const [tops, setTops] = useState<Map<string, number>>(new Map());
   const [detached, setDetached] = useState<Set<string>>(new Set());
-  const [applies, setApplies] = useState<Set<string>>(new Set());
-  const [applied, setApplied] = useState<Set<string>>(new Set());
+  const [edits, setEdits] = useState<PendingEdit[]>([]);
+  const [localDrafts] = useState(() => imageDocument ? documentDrafts : memoryDrafts());
+  const drafts = suggestions?.drafts ?? localDrafts;
   const [hovered, setHovered] = useState<string>();
   const [selected, setSelected] = useState<string | undefined>(initialSelectedThread);
   const active = hovered ?? selected;
@@ -178,7 +197,7 @@ export function Editor({
   const accept = (id: string, editId: string) => {
     const editor = view.current;
     const current = suggestionsRef.current;
-    if (!current || !editor) return;
+    if (!current || current.readOnly || !editor) return;
     try {
       const accepted = acceptEdit(editor, id, editId, current.verifyEdit);
       if (accepted) current.onEdit(id, editId, "accepted", accepted.quote);
@@ -186,7 +205,14 @@ export function Editor({
       onErrorRef.current?.(errorMessage(caught));
     }
   };
-  const reject = (id: string, editId: string) => suggestionsRef.current?.onEdit(id, editId, "rejected");
+  const reject = (id: string, editId: string) => {
+    const current = suggestionsRef.current;
+    if (!current || current.readOnly) return;
+    const thread = current.list.find(item => item.id === id && item.status === "open");
+    if (thread?.messages.some(message => message.edit?.id === editId && message.edit.status === "pending")) {
+      current.onEdit(id, editId, "rejected");
+    }
+  };
   const reanchor = useRef<ReturnType<typeof setTimeout>>(undefined);
   const acceptRef = useRef(accept);
   acceptRef.current = accept;
@@ -220,6 +246,7 @@ export function Editor({
 
   useLayoutEffect(() => {
     const report = EditorView.updateListener.of((update) => {
+      if (update.docChanged || update.selectionSet) selectionChange.current?.(selectedPassage(update.view));
       if ((update.docChanged || update.selectionSet) && suggestionsRef.current?.onCreate) trackSelection(update.view, update.selectionSet);
       if (choosingRef.current && (update.docChanged || update.selectionSet)) setChosenText(update.state.sliceDoc(update.state.selection.main.from, update.state.selection.main.to));
       if (update.docChanged) setUndoNotice(undefined);
@@ -248,8 +275,8 @@ export function Editor({
       if (update.startState.field(threadState) === update.state.field(threadState)) return;
       const state = update.state.field(threadState);
       setDetached((current) => same(current, new Set(state.anchors.filter((anchor) => anchor.gone).map((anchor) => anchor.thread.id))));
-      setApplies((current) => same(current, new Set(state.edits.filter((edit) => edit.range).map((edit) => edit.threadId))));
-      setApplied((current) => same(current, new Set(state.edits.filter((edit) => edit.applied).map((edit) => edit.threadId))));
+      const previous = update.startState.field(threadState).edits;
+      if (state.edits !== previous && (state.edits.length || previous.length)) setEdits(state.edits);
     });
     const pick = EditorView.domEventHandlers({
       mousedown: (event) => {
@@ -298,6 +325,8 @@ export function Editor({
     };
   }, [imageDocument, readOnly, media, flushAnchors, styleNonce, diagrams, history, imageSupport, videos]);
 
+  useImperativeHandle(viewRef, () => view.current!, [imageDocument, readOnly, media, styleNonce, diagrams, history, imageSupport, videos]);
+
   useEffect(() => {
     view.current?.dispatch({ effects: setDocumentFormat(format ?? "markdown") });
   }, [format]);
@@ -326,13 +355,17 @@ export function Editor({
   }, [guided]);
 
   const variant = room < MARGIN_ROOM ? "quiet" : "margin";
-  useEffect(() => {
+  useLayoutEffect(() => {
     const editor = view.current;
     if (!editor) return;
     const list = suggestions?.list ?? [];
     if (editor.state.field(threadState).anchors.some((anchor) => !list.some((thread) => thread.id === anchor.thread.id))) flushAnchors(editor);
-    editor.dispatch({ effects: setThreads.of({ threads: list, variant, contentHash: suggestions?.contentHash }) });
-  }, [suggestions?.list, suggestions?.contentHash, variant, flushAnchors]);
+    editor.dispatch({ effects: setThreads.of({
+      threads: list, variant, contentHash: suggestions?.contentHash,
+      getEditDisabledReason: suggestions?.getEditDisabledReason, readOnly: suggestions?.readOnly,
+    }) });
+  }, [suggestions?.list, suggestions?.contentHash, suggestions?.getEditDisabledReason, suggestions?.readOnly, variant,
+    flushAnchors, readOnly, styleNonce, diagrams, history, imageSupport, videos]);
   useEffect(() => {
     view.current?.dispatch({ effects: setActiveThread.of(active) });
   }, [active]);
@@ -441,28 +474,38 @@ export function Editor({
   const closingThreads = useClosingThreads(imageDocument, suggestions?.list);
   const openThreads = suggestions?.list.filter((thread) => thread.status === "open" || closingThreads.has(thread.id)) ?? [];
   const creating = suggestions?.onCreate ? commentDraft : undefined;
-  const creatingKey = `${imageDocument}:new-comment`;
   const startComment = () => {
     const editor = view.current;
-    if (!editor || !selection || selection.commented || covered || creating || !suggestions?.onCreate) return false;
-    const { from, to, top } = selection;
+    if (!editor || covered || creating || !suggestions?.onCreate) return false;
+    // A shortcut can arrive before the measured selection button catches up.
+    const { from, to, empty } = editor.state.selection.main;
+    if (empty || (selection?.commented && selection.from === from && selection.to === to)) return false;
+    const top = editor.lineBlockAt(from).top;
     commentDraftId.current += 1;
-    setCommentDraft({ id: commentDraftId.current, from, to, top, quote: editor.state.sliceDoc(from, to) });
+    const passage = { from, to, quote: editor.state.doc.sliceString(from, to) };
+    const target: EditorDraftTarget = { kind: "comment", fileId: imageDocument ?? "", passage, contentHash: suggestions.contentHash };
+    setCommentDraft({ id: commentDraftId.current, ...passage, top, target });
     return true;
   };
   const cancelComment = (refocus: boolean, keepDraft = false) => {
-    if (!keepDraft) {
-      discardReplyDraft(creatingKey);
+    if (!keepDraft && creating) {
+      try {
+        drafts.write(creating.target, "");
+      } catch {
+        onErrorRef.current?.("Couldn’t discard this draft.");
+        return;
+      }
       commentRefused.current = false;
     }
     commentDraftText.current = "";
     setCommentDraft(undefined);
     if (refocus) view.current?.focus();
   };
-  useDismissOnOutsidePointer(composer, Boolean(creating) && !covered, () => cancelComment(false, commentRefused.current));
+  useDismissOnOutsidePointer(composer, Boolean(creating) && !covered, () => cancelComment(false, Boolean(suggestions?.drafts) || commentRefused.current));
   return (
     <div className={`editor ${openThreads.length || creating ? `has-suggestions sg-${variant}` : ""}`} onKeyDown={(event) => {
-      if (isAddCommentShortcut(event) && startComment()) event.preventDefault();
+      if (!event.defaultPrevented && !event.nativeEvent.isComposing && view.current?.hasFocus &&
+        isAddCommentShortcut(event) && startComment()) event.preventDefault();
     }}>
       <div ref={host} />
       {!covered && !choosing && suggestions?.onCreate && selection?.button !== undefined && !selection.commented && !creating && (
@@ -471,8 +514,13 @@ export function Editor({
       {creating && (
         <div className={`sg-layer is-${variant} is-creating`} hidden={covered}>
           <div ref={composer} className={`sg-note sg-thread is-selected ${variant === "quiet" ? "is-popover" : ""}`} style={{ top: creating.top }} role="dialog" aria-label="New comment"
-            onKeyDown={(event) => event.key === "Escape" && cancelComment(true)}>
-            <ReplyBox key={creating.id} onDraftChange={text => { commentDraftText.current = text; }} draftKey={creatingKey} label="Comment on this passage" placeholder={COMMENT_PLACEHOLDER} autoFocus onReply={async (text, mentions) => {
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
+              event.preventDefault();
+              cancelComment(true, Boolean(suggestions?.drafts));
+            }}>
+            <ReplyBox key={creating.id} onDraftChange={text => { commentDraftText.current = text; }} drafts={drafts} target={creating.target}
+              label="Comment on this passage" placeholder={COMMENT_PLACEHOLDER} autoFocus onReply={async (text, mentions) => {
               const content = view.current?.state.doc.toString();
               const drafted = latestCommentDraft.current;
               if (content === undefined || !drafted || content.slice(drafted.from, drafted.to) !== drafted.quote) {
@@ -481,6 +529,7 @@ export function Editor({
                 return false;
               }
               const id = await suggestionsRef.current?.onCreate?.({ from: drafted.from, to: drafted.to, content }, text, mentions);
+              if (latestCommentDraft.current?.id !== creating.id) return Boolean(id);
               commentRefused.current = !id;
               if (!id) return false;
               setSelected(id);
@@ -488,7 +537,7 @@ export function Editor({
               setCommentDraft(undefined);
               return true;
             }} />
-            <CommandButton variant="icon" className="sg-cancel" aria-label="Cancel comment" title="Cancel (Esc)" onClick={() => cancelComment(true)}>
+            <CommandButton variant="icon" className="sg-cancel" aria-label="Cancel comment" title={suggestions?.drafts ? "Discard comment" : "Cancel (Esc)"} onClick={() => cancelComment(true)}>
               <Icon name="close" />
             </CommandButton>
           </div>
@@ -502,8 +551,8 @@ export function Editor({
           closing={closingThreads}
           tops={tops}
           detached={detached}
-          applies={applies}
-          applied={applied}
+          edits={edits}
+          drafts={drafts}
           variant={variant}
           active={active}
           setHovered={setHovered}

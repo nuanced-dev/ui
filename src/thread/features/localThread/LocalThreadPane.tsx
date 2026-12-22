@@ -7,6 +7,7 @@ import { resolveSelectedThreadId } from "../../shared/snapshotUtils.js";
 
 import { ChatPane } from "../chat/ChatPane.js";
 import type { ComposerDraftStore } from "../chat/composerDraft.js";
+import type { HomeViewOptions } from "../chat/homeView.js";
 import { LinkProvider, useLinks } from "../filePreview/LinkProvider.js";
 import { ErrorBoundary } from "../../ErrorBoundary.js";
 import { errorMessage } from "../../../docs/api.js";
@@ -17,9 +18,10 @@ export interface LocalThreadPaneProps {
   onOpenThread?: (target: PaneTarget) => void | Promise<void>;
   appName?: string;
   drafts?: ComposerDraftStore;
+  view?: HomeViewOptions;
 }
 
-export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, appName, drafts }: LocalThreadPaneProps): ReactElement {
+export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, appName, drafts, view }: LocalThreadPaneProps): ReactElement {
   const host = useThreadHost();
   const [failure, setFailure] = useState<string>();
 
@@ -63,6 +65,7 @@ export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, appName, d
               onApprovalRespond={respondToApproval}
               appName={appName}
               drafts={drafts}
+              view={view}
               openWork={onOpenThread}
             />
           </ErrorBoundary>

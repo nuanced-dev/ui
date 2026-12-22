@@ -31,6 +31,7 @@ import {
 import { ChatMessageList } from "./components/ChatMessageList.js";
 import { useComposerDefaultFocus } from "./composerFocus.js";
 import { useTranscriptScroll } from "./useTranscriptScroll.js";
+import { useHomeView, type HomeViewOptions } from "./homeView.js";
 import { useComposerOptions } from "../../host.js";
 import { extractComposerMessageHistory } from "./composerUtils.js";
 import { formatPrimaryShortcut } from "../../app/platform.js";
@@ -45,6 +46,7 @@ type ChatPaneProps = {
   onApprovalRespond?: (request: ApprovalRequest, response: ApprovalResponse) => void;
   appName?: string;
   drafts?: ComposerDraftStore;
+  view?: HomeViewOptions;
   openWork?: (target: { workspaceId: string; threadId: string }) => void;
 };
 
@@ -57,6 +59,7 @@ export function ChatPane({
   onApprovalRespond,
   appName,
   openWork,
+  view,
   drafts
 }: ChatPaneProps): ReactElement {
   const host = useThreadHost();
@@ -305,6 +308,7 @@ export function ChatPane({
 
   const chatLogRef = useRef<HTMLDivElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerGroupRef = useRef<HTMLDivElement>(null);
   const focusQuestion = useRef<() => void>(null);
   const {
     hasReadingPosition,
@@ -313,8 +317,11 @@ export function ChatPane({
     scrollToBottom,
     followLatest,
     followIfNearBottom,
+    readTranscript,
+    restoreTranscript,
     revealEarlierMessages
-  } = useTranscriptScroll(chatLogRef, scopeKey, showConversation);
+  } = useTranscriptScroll(chatLogRef, scopeKey, showConversation, view);
+  useHomeView(view?.ref, scopeKey, chatDraft, composerTextareaRef, composerGroupRef, readTranscript, restoreTranscript, followLatest);
   const focusComposerTextarea = useCallback((): void => {
     const textarea = composerTextareaRef.current;
     if (!textarea || textarea.disabled) {
@@ -529,6 +536,9 @@ export function ChatPane({
                   onCancelStream={() => void cancelStream()}
                   stopLabel={backgroundTasks?.length ? "Stop turn. Background tasks keep running." : undefined}
                   textareaRef={composerTextareaRef}
+                  groupRef={view ? composerGroupRef : undefined}
+                  preserveFocus={view?.preserveComposerFocus}
+                  onFocusChange={view?.onComposerFocusChange}
                 />
               </>
             ) : null}

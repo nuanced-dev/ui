@@ -5,6 +5,7 @@ import { LocalThreadPane } from "../thread/features/localThread/LocalThreadPane.
 import { ThreadUiRoot } from "../thread/root.js";
 import type { ComposerOptions } from "../thread/host.js";
 import type { ComposerDraftStore } from "../thread/features/chat/composerDraft.js";
+import type { HomeViewOptions } from "../thread/features/chat/homeView.js";
 import type { HomeSelection } from "./homeSelection.js";
 import type { PaneTarget as Target } from "../models/remoteHost/paneLinks.js";
 import { Priorities } from "./Priorities.js";
@@ -68,6 +69,7 @@ export interface HomeThreadsProps {
   openThread?: (target: Target) => void;
   composer?: ComposerOptions;
   drafts?: ComposerDraftStore;
+  view?: HomeViewOptions;
   sidebarToggle?: ReactNode;
   otherComputers?: ReactNode;
   remotePane?: ReactNode;
@@ -84,7 +86,7 @@ export default function HomeThreads(props: HomeThreadsProps) {
   return <BoundHomeThreads key={binding.generation} {...props} />;
 }
 
-function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread, composer, appName = "Nuanced", drafts, sidebarToggle, otherComputers, remotePane, remoteTitle }: HomeThreadsProps) {
+function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread, composer, appName = "Nuanced", drafts, view, sidebarToggle, otherComputers, remotePane, remoteTitle }: HomeThreadsProps) {
   const theme = useTheme();
   const origin = host.documentOrigin;
   const [localDrafts] = useState(() => createDraftStore());
@@ -206,7 +208,7 @@ function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread
       ) : snapshot && (state?.thread || state?.composing) ? (
         <ThreadUiRoot className="docs-home" theme={theme} host={api} options={composer} isDocumentLink={isDocument}>
           {state.priorities && <Priorities key={state.home?.threadId} host={host} state={state} act={act} select={openThread ?? select} />}
-          <LocalThreadPane snapshot={snapshot} onSnapshot={() => undefined} onOpenThread={openThread ?? select} appName={appName} drafts={drafts ?? localDrafts} />
+          <LocalThreadPane snapshot={snapshot} onSnapshot={() => undefined} onOpenThread={openThread ?? select} appName={appName} drafts={drafts ?? localDrafts} view={view} />
         </ThreadUiRoot>
       ) : null}
     </>

@@ -65,3 +65,11 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+.nuanced-thread-ui .composer-question {
+  align-self: flex-start;
+  margin: var(--gap-compact) var(--gap-control) 0;
+  max-width: calc(100% - 2 * var(--gap-control));
+  white-space: normal;
+  height: auto;
+}

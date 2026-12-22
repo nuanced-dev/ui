@@ -100,6 +100,7 @@ export type ChatComposerProps = {
   isStreaming: boolean;
   isSubmitPending: boolean;
   isInputLocked: boolean;
+  onAnswerQuestion?: () => void;
   onModelChange: (modelId: string) => void | Promise<void>;
 
   onReasoningChange: (reasoningEffort: string) => void;
@@ -146,10 +147,11 @@ export function ChatComposer({
   hasSelectedWorkspace,
   skillCatalogCwd: cwd,
   skillCatalogScope,
-  canSend,
+  canSend: sendEnabled,
   isStreaming,
   isSubmitPending,
   isInputLocked,
+  onAnswerQuestion,
   onModelChange,
 
   onReasoningChange,
@@ -161,6 +163,7 @@ export function ChatComposer({
   textareaRef,
 }: ChatComposerProps): ReactElement {
   const options = useComposerOptions();
+  const canSend = sendEnabled && !onAnswerQuestion;
   const skillCatalogCwd = options.skills === false ? undefined : cwd;
   const canAttach = options.attachments !== false;
   const lockedDuringRun = isStreaming && options.allowFollowUp === false;
@@ -581,7 +584,7 @@ export function ChatComposer({
   const hasImages = imageAttachments.length > 0;
   const hasFiles = fileAttachments.length > 0;
   const hasComposerInput = Boolean(chatDraft.trim()) || hasImages || hasFiles;
-  const showStopAction = isStreaming && (lockedDuringRun || !hasComposerInput) && !submitLocked;
+  const showStopAction = isStreaming && (Boolean(onAnswerQuestion) || isInputLocked || lockedDuringRun || !hasComposerInput) && !submitLocked;
 
   const handleModelCycleKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (
@@ -607,6 +610,12 @@ export function ChatComposer({
   };
 
   const handleTextareaKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
+    if (onAnswerQuestion && event.key === "Enter" && !event.shiftKey && !event.altKey &&
+      !hasEnterShortcutModifier(event) && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onAnswerQuestion();
+      return;
+    }
     if (!event.nativeEvent.isComposing && pickerVisible && highlightedSkill) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -723,6 +732,11 @@ export function ChatComposer({
           data-testid="composer-height-resizer"
         />
         {options.destination && <div className="composer-destination">{options.destination}</div>}
+        {onAnswerQuestion && (
+          <Button type="button" variant="secondary" size="compact" className="composer-question" onClick={onAnswerQuestion}>
+            Answer question to continue
+          </Button>
+        )}
         <ComposerNotices
           composerError={composerError}
           skillCatalogError={showSkillCatalogError ? skillCatalog.error : undefined}

@@ -13,7 +13,7 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
     const element = container.querySelector<HTMLElement>(".cm-editor");
     return element && EditorView.findFromDOM(element);
   };
-  const fileId = crypto.randomUUID();
+  const fileId = host.fileId ?? crypto.randomUUID();
   let content = host.content;
   let list: CommentThread[] = [];
 
@@ -34,10 +34,12 @@ export function mountFileEditor(container: HTMLElement, host: FileEditorHost): F
   }
 
   function update(id: string, change: (thread: CommentThread) => Partial<CommentThread>) {
-    list = list.map(thread => thread.id === id ? {
-      ...thread, ...change(thread), version: thread.version + 1, updatedAt: new Date().toISOString()
-    } : thread);
+    const thread = list.find(item => item.id === id);
+    if (!thread || thread.status === "completed") return;
+    const next = { ...thread, ...change(thread), version: thread.version + 1, updatedAt: new Date().toISOString() };
+    list = list.map(item => item === thread ? next : item);
     render();
+    if (next.status === "completed") host.finishReview?.(id);
   }
 
   function render() {

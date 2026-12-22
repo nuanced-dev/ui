@@ -15,6 +15,7 @@ export interface ComposerOptions {
   diagrams?: boolean;
   skills?: boolean;
   allowFollowUp?: boolean;
+  allowQuestionDismiss?: boolean;
   destination?: ReactNode;
   placeholder?: string;
   runningPlaceholder?: string;

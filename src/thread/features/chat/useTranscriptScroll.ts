@@ -10,12 +10,6 @@ type ReadingPosition = {
   offset: number;
 };
 
-const readingPositions = new Map<string, ReadingPosition>();
-
-export function hasReadingPosition(conversationKey: string): boolean {
-  return readingPositions.has(conversationKey);
-}
-
 function captureReadingPosition(log: HTMLElement): ReadingPosition | undefined {
   const column = log.firstElementChild;
   if (!column) return undefined;
@@ -53,6 +47,7 @@ export function useTranscriptScroll(
   conversationKey: string,
   isLogMounted: boolean
 ) {
+  const [readingPositions] = useState(() => new Map<string, ReadingPosition>());
   const isNearBottomRef = useRef(true);
   const programmaticScrollTopRef = useRef<number | undefined>(undefined);
   const pendingRestoreRef = useRef<ReadingPosition | undefined>(undefined);
@@ -102,7 +97,7 @@ export function useTranscriptScroll(
     }
     isNearBottomRef.current = false;
     return true;
-  }, [scrollToReadingPosition]);
+  }, [readingPositions, scrollToReadingPosition]);
 
   const followContent = useCallback((el: HTMLDivElement) => {
     if (!applyPendingRestore(el) && isNearBottomRef.current) {
@@ -122,7 +117,7 @@ export function useTranscriptScroll(
     } else {
       readingPositions.delete(key);
     }
-  }, []);
+  }, [readingPositions]);
 
   const handleChatScroll = useCallback(() => {
     const el = chatLogRef.current;
@@ -158,7 +153,7 @@ export function useTranscriptScroll(
     setShowScrollToBottom(false);
     const el = chatLogRef.current;
     if (el) autoScrollToBottom(el);
-  }, [autoScrollToBottom, chatLogRef]);
+  }, [autoScrollToBottom, chatLogRef, readingPositions]);
 
   const followIfNearBottom = useCallback(() => {
     const el = chatLogRef.current;
@@ -182,7 +177,7 @@ export function useTranscriptScroll(
     if (!el) return;
     programmaticScrollTopRef.current = undefined;
     followContent(el);
-  }, [chatLogRef, conversationKey, followContent, isLogMounted]);
+  }, [chatLogRef, conversationKey, followContent, isLogMounted, readingPositions]);
 
   useEffect(() => {
     const el = chatLogRef.current;
@@ -212,5 +207,8 @@ export function useTranscriptScroll(
     };
   }, [chatLogRef, followContent, isLogMounted, releasePendingRestore, rememberReadingPosition]);
 
-  return { showScrollToBottom, handleChatScroll, scrollToBottom, followLatest, followIfNearBottom, revealEarlierMessages };
+  return {
+    hasReadingPosition: readingPositions.has(conversationKey),
+    showScrollToBottom, handleChatScroll, scrollToBottom, followLatest, followIfNearBottom, revealEarlierMessages
+  };
 }

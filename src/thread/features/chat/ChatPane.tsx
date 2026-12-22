@@ -13,7 +13,7 @@ import {
   type ThreadRecord,
   type WorkspaceRecord
 } from "../../shared/models.js";
-import { resolveSelectedThreadId } from "../../shared/snapshotUtils.js";
+import { conversationKey, resolveSelectedThreadId } from "../../shared/snapshotUtils.js";
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "../../components/ui/icons.js";
 import { useChatState, type ChatSubmitRequest } from "./useChatState.js";
 import type { ComposerDraftStore } from "./composerDraft.js";
@@ -30,7 +30,7 @@ import {
 } from "./components/ChatDisambiguationFlow.js";
 import { ChatMessageList } from "./components/ChatMessageList.js";
 import { useComposerDefaultFocus } from "./composerFocus.js";
-import { hasReadingPosition, useTranscriptScroll } from "./useTranscriptScroll.js";
+import { useTranscriptScroll } from "./useTranscriptScroll.js";
 import { useComposerOptions } from "../../host.js";
 import { extractComposerMessageHistory } from "./composerUtils.js";
 import { formatPrimaryShortcut } from "../../app/platform.js";
@@ -210,15 +210,16 @@ export function ChatPane({
   ), [selectedThreadId, snapshot.selectedWorkspaceId, snapshot.threadTitleLoaders]);
   const showThreadCreationInterstitial = Boolean(selectedPendingThreadCreation || selectedThreadTitleLoader);
   const [userInputDraftsByKey, setUserInputDraftsByKey] = useState<Record<string, ChatDisambiguationDraftState>>({});
+  const scopeKey = conversationKey(snapshot.selectedWorkspaceId, selectedThreadId);
   const selectedUserInputDraftPrefix = snapshot.selectedWorkspaceId && selectedThreadId
-    ? `${snapshot.selectedWorkspaceId}:${selectedThreadId}:`
+    ? scopeKey
     : undefined;
   const knownUserInputDraftPrefixes = useMemo(() => {
     const prefixes = new Set<string>();
     for (const workspace of snapshot.workspaces) {
       const draftSources = (workspace.threads?.length ?? 0) > 0 ? workspace.threads : workspace.specs;
       for (const item of draftSources) {
-        prefixes.add(`${workspace.id}:${item.id}:`);
+        prefixes.add(conversationKey(workspace.id, item.id));
       }
     }
     if (selectedUserInputDraftPrefix) {
@@ -241,10 +242,6 @@ export function ChatPane({
   const composerMessageHistory = useMemo(
     () => extractComposerMessageHistory(visibleChatMessages),
     [visibleChatMessages]
-  );
-  const composerMessageHistoryScopeKey = useMemo(
-    () => `${snapshot.selectedWorkspaceId ?? ""}:${selectedThreadId ?? ""}`,
-    [snapshot.selectedWorkspaceId, selectedThreadId]
   );
 
   useEffect(() => {
@@ -308,14 +305,16 @@ export function ChatPane({
 
   const chatLogRef = useRef<HTMLDivElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const focusQuestion = useRef<() => void>(null);
   const {
+    hasReadingPosition,
     showScrollToBottom,
     handleChatScroll,
     scrollToBottom,
     followLatest,
     followIfNearBottom,
     revealEarlierMessages
-  } = useTranscriptScroll(chatLogRef, composerMessageHistoryScopeKey, showConversation);
+  } = useTranscriptScroll(chatLogRef, scopeKey, showConversation);
   const focusComposerTextarea = useCallback((): void => {
     const textarea = composerTextareaRef.current;
     if (!textarea || textarea.disabled) {
@@ -335,7 +334,7 @@ export function ChatPane({
 
   useComposerDefaultFocus(
     composerTextareaRef,
-    isHidden ? undefined : `${snapshot.selectedWorkspaceId ?? ""}:${selectedThreadId ?? ""}`,
+    isHidden ? undefined : scopeKey,
     hasWorkspaces && hasSelectedWorkspace && isLoggedIn && !isComposerLocked
   );
 
@@ -444,11 +443,13 @@ export function ChatPane({
                       messages={visibleChatMessages}
                       activeRequestId={snapshot.selectedSpecUi?.activeRequestId}
                       isStreaming={snapshot.selectedSpecUi?.isStreaming ?? false}
-                      latestFirst={!hasReadingPosition(composerMessageHistoryScopeKey)}
+                      latestFirst={!hasReadingPosition}
                       revealEarlierMessages={revealEarlierMessages}
                     />
                     {pendingUserInputRequest && pendingUserInputDraft ? (
                       <ChatDisambiguationFlow
+                        key={pendingUserInputDraftKey}
+                        focusRef={focusQuestion}
                         request={pendingUserInputRequest}
                         workspaceId={snapshot.selectedWorkspaceId}
                         specId={selectedThreadId}
@@ -489,7 +490,7 @@ export function ChatPane({
                   onChatDraftChange={setChatDraft}
                   imageAttachments={imageAttachments}
                   messageHistory={composerMessageHistory}
-                  messageHistoryScopeKey={composerMessageHistoryScopeKey}
+                  messageHistoryScopeKey={scopeKey}
                   onImageAttachmentsChange={setImageAttachments}
                   fileAttachments={fileAttachments}
                   onFileAttachmentsChange={setFileAttachments}
@@ -517,7 +518,8 @@ export function ChatPane({
                   canSend={composerCanSend}
                   isStreaming={isStreaming}
                   isSubmitPending={isStreamingSubmitPending}
-                  isInputLocked={isComposerLocked}
+                  isInputLocked={isComposerLocked && !pendingUserInputRequest}
+                  onAnswerQuestion={pendingUserInputRequest ? () => focusQuestion.current?.() : undefined}
 
                   onModelChange={handleModelChange}
                   onReasoningChange={handleReasoningChange}

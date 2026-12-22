@@ -1,7 +1,7 @@
-import { useThreadHost } from "../../../host.js";
+import { useComposerOptions, useThreadHost } from "../../../host.js";
 import { Input } from "../../../components/ui/input.js";
 import { CommandButton } from "../../../../detent/ui/CommandButton.js";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type Ref } from "react";
 import type { AppSnapshot, UserInputAnswerMap, UserInputOption, UserInputRequest } from "../../../shared/models.js";
 
 export type UserInputSelection = {
@@ -25,6 +25,7 @@ type OptionEntry = UserInputOption & {
 };
 
 type ChatDisambiguationFlowProps = {
+  focusRef: Ref<() => void>;
   request: UserInputRequest;
   workspaceId?: string;
   specId?: string;
@@ -38,10 +39,6 @@ function normalizeOptionAnswer(rawValue: string): string {
   return rawValue.replace(/\s*\(recommended\)\s*$/i, "").trim().toLowerCase();
 }
 
-function isTypingKey(event: KeyboardEvent): boolean {
-  return event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
-}
-
 function optionsForQuestion(request: UserInputRequest, index: number): OptionEntry[] {
   const question = request.questions[index];
   const base: OptionEntry[] = [...(question.options ?? []), ...(question.isOptional ? [{ label: "Leave unset", isOmitOption: true }] : [])];
@@ -52,7 +49,7 @@ function optionsForQuestion(request: UserInputRequest, index: number): OptionEnt
 }
 
 function buildUserInputAnswers(request: UserInputRequest, selections: Record<string, UserInputSelection>): UserInputAnswerMap | undefined {
-  const answers: UserInputAnswerMap = {};
+  const answers: UserInputAnswerMap = Object.create(null);
   for (const question of request.questions) {
     if (question.isOptional && selections[question.id]?.source === "omit") continue;
     const selected = question.preserveOptionValues ? selections[question.id]?.value : selections[question.id]?.value?.trim();
@@ -77,6 +74,7 @@ export function createInitialChatDisambiguationDraft(request: UserInputRequest):
 }
 
 export function ChatDisambiguationFlow({
+  focusRef,
   request,
   workspaceId,
   specId,
@@ -86,7 +84,10 @@ export function ChatDisambiguationFlow({
   updateSnapshot
 }: ChatDisambiguationFlowProps): ReactElement {
   const host = useThreadHost();
+  const { allowQuestionDismiss = true } = useComposerOptions();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const customAnswerRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const isMountedRef = useRef(true);
   const inFlightRequestRef = useRef<AbortController | null>(null);
@@ -155,17 +156,24 @@ export function ChatDisambiguationFlow({
       submitError: undefined });
   };
 
+  useImperativeHandle(focusRef, () => () => {
+    const field = customAnswerRef.current ?? optionRefs.current[draftRef.current.optionIndex];
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
-    if (isCustomAnswerMode || isFreeTextOnly) {
-      const field = customAnswerRef.current;
-      if (field) {
-        field.focus();
-        if (!(field instanceof HTMLInputElement && field.type === "password")) {
-          field.setSelectionRange(field.value.length, field.value.length);
-        }
-      }
+    // An arriving question must leave a draft or document being edited in focus.
+    const active = document.activeElement;
+    if (active !== document.body && !groupRef.current?.contains(active)) return;
+    const field = customAnswerRef.current;
+    if (field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    } else {
+      optionRefs.current[draftRef.current.optionIndex]?.focus();
     }
-  }, [currentIndex, isCustomAnswerMode, isFreeTextOnly]);
+  }, [request.id, currentIndex, isCustomAnswerMode, isFreeTextOnly]);
 
   const cancelDisambiguation = useCallback(async (): Promise<void> => {
     if (isSubmitting) {
@@ -343,87 +351,32 @@ export function ChatDisambiguationFlow({
   );
 
   const onLocalInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (exitCustomAnswerMode()) {
-        return;
-      }
-      void cancelDisambiguation();
-      return;
-    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void submitCustomAnswer();
     }
   };
 
-  useEffect(() => {
-    const onWindowKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) {
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        if (exitCustomAnswerMode()) {
-          return;
-        }
-        void cancelDisambiguation();
-        return;
-      }
-      if (isSubmitting) {
-        return;
-      }
-      if (isFreeTextOnly || isCustomAnswerMode) {
-        return;
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        updateDraft({
-          optionIndex: optionIndex <= 0 ? Math.max(0, questionOptions.length - 1) : optionIndex - 1
-        });
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        updateDraft({
-          optionIndex: (optionIndex + 1) % Math.max(1, questionOptions.length)
-        });
-        return;
-      }
-      if (event.key === "Enter") {
-        event.preventDefault();
-        void chooseOptionByIndex(optionIndex);
-        return;
-      }
-      if (currentQuestion?.isOther && isTypingKey(event)) {
-        event.preventDefault();
-        updateDraft({
-          isCustomAnswerMode: true,
-          customAnswerValue: event.key,
-          submitError: undefined
-        });
-      }
-    };
+  const onOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || isSubmitting ||
+        event.metaKey || event.ctrlKey || event.altKey) return;
+    // Enter and Space activate the focused button through its native click.
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const count = questionOptions.length;
+      const next = (index + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+      optionRefs.current[next]?.focus();
+    } else if (currentQuestion?.isOther && event.key.length === 1 && event.key !== " ") {
+      event.preventDefault();
+      updateDraft({ isCustomAnswerMode: true, customAnswerValue: event.key, submitError: undefined });
+    }
+  };
 
-    window.addEventListener("keydown", onWindowKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onWindowKeyDown);
-    };
-  }, [
-    cancelDisambiguation,
-    chooseOptionByIndex,
-    currentQuestion?.isOther,
-    exitCustomAnswerMode,
-    isCustomAnswerMode,
-    isFreeTextOnly,
-    isSubmitting,
-    optionIndex,
-    questionOptions.length,
-    updateDraft
-  ]);
+  const onQuestionKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (!exitCustomAnswerMode() && allowQuestionDismiss) void cancelDisambiguation();
+  };
 
   const answeredQuestions = request.questions
     .map((question, index) => ({ question, index, selection: selections[question.id] }))
@@ -435,6 +388,7 @@ export function ChatDisambiguationFlow({
           ref={(element) => {
             customAnswerRef.current = element;
           }}
+          aria-label={currentQuestion.question}
           type="password"
           value={customAnswerValue}
           onChange={(event) => updateDraft({ customAnswerValue: event.target.value, submitError: undefined })}
@@ -447,6 +401,7 @@ export function ChatDisambiguationFlow({
           ref={(element) => {
             customAnswerRef.current = element;
           }}
+          aria-label={currentQuestion.question}
           className="disambiguation-inline-input disambiguation-inline-textarea w-full border border-border rounded-lg bg-card text-text py-2 px-[var(--gap-control)]"
           value={customAnswerValue}
           onChange={(event) => updateDraft({ customAnswerValue: event.target.value, submitError: undefined })}
@@ -468,13 +423,14 @@ export function ChatDisambiguationFlow({
   ) : null;
 
   return (
-    <div className="flex flex-col gap-2 pt-1 pb-2" data-testid="chat-inline-disambiguation">
+    <div ref={groupRef} onKeyDown={onQuestionKeyDown} className="flex flex-col gap-2 pt-1 pb-2" data-testid="chat-inline-disambiguation">
       <div className="chat-message chat-message-assistant">
         <div className="assistant-document pt-2 pb-2">
           <div className="disambiguation-inline-section-label">Input required</div>
           <p className="disambiguation-inline-paragraph text-text-secondary">
-            I need a few decisions before I continue. Use ↑/↓ and Enter, or type for a custom answer. Press Esc to go back
-            from a custom answer or cancel the question.
+            Choose an answer or type your own. {allowQuestionDismiss
+              ? "Press Esc here to go back or cancel the question."
+              : "Use Stop to end this task."}
           </p>
         </div>
       </div>
@@ -488,7 +444,7 @@ export function ChatDisambiguationFlow({
             </div>
           </div>
           <div className="chat-message chat-message-user">
-            <div className="message-content">{selection?.source === "omit" ? "Left unset" : selection?.value}</div>
+            <div className="message-content">{selection?.source === "omit" ? "Left unset" : question.isSecret ? "••••" : selection?.value}</div>
             <CommandButton variant="embedded" className="disambiguation-inline-submit" disabled={isSubmitting}
               aria-label={`Edit answer to ${question.question}`} onClick={() => editAnswer(index)}>
               Edit
@@ -509,6 +465,9 @@ export function ChatDisambiguationFlow({
                     {questionOptions.map((option, index) => (
                       <CommandButton variant="embedded"
                         key={`${currentQuestion.id}-${option.label}-${index}`}
+                        ref={button => { optionRefs.current[index] = button; }}
+                        onFocus={() => { if (index !== optionIndex) updateDraft({ optionIndex: index }); }}
+                        onKeyDown={event => onOptionKeyDown(event, index)}
                         className={`disambiguation-inline-option${!isCustomAnswerMode && optionIndex === index ? " active" : ""}`}
                         onClick={() => {
                           void chooseOptionByIndex(index);

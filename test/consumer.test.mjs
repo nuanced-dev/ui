@@ -138,6 +138,47 @@ test("packed UI works from a clean external React application", async t => {
     await page.locator(".priorities").waitFor();
   });
 
+  await t.test("pending questions leave the editor and draft alone until explicitly focused", async () => {
+    await composer.fill("Draft");
+    await page.evaluate(() => { fixture.view(".workspace-content").focus(); fixture.ask(); });
+    const answer = page.getByLabel("Draft label", { exact: true });
+    await answer.waitFor();
+    assert(await page.evaluate(() => fixture.view(".workspace-content").hasFocus));
+    await page.keyboard.press("Escape");
+    await composer.focus();
+    await composer.press("Enter");
+    assert(await answer.evaluate(field => field === document.activeElement));
+    await answer.press("Escape");
+    assert.equal(await page.evaluate(() => fixture.calls.filter(c => c.action?.action === "input").length), 0);
+    await answer.fill("Sample response");
+    await answer.press("Enter");
+    const first = page.getByRole("button", { name: "Brief", exact: true });
+    await first.waitFor();
+    assert.equal(await page.getByText("Sample response").count(), 0);
+    await composer.focus();
+    await composer.press("End");
+    await composer.press("s");
+    assert.equal(await composer.inputValue(), "Drafts");
+    await page.getByRole("button", { name: "Answer question to continue" }).click();
+    assert(await first.evaluate(button => button === document.activeElement));
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Detailed");
+    await page.keyboard.press("Enter");
+    await page.getByTestId("chat-inline-disambiguation").waitFor({ state: "hidden" });
+    const replies = await page.evaluate(() => fixture.calls.flatMap(c => c.action?.action === "input" ? [c.action] : []));
+    assert.equal(replies.length, 1);
+    assert.equal(replies[0].requestId, "choice");
+    assert.deepEqual(replies[0].answers, { label: { answers: ["Sample response"] }, style: { answers: ["detailed"] } });
+    assert.equal(await composer.inputValue(), "Drafts");
+    await composer.fill("");
+    await page.evaluate(() => fixture.ask(false));
+    await answer.waitFor();
+    assert(await composer.isDisabled());
+    await page.getByTestId("cancel-chat").click();
+    await answer.waitFor({ state: "hidden" });
+    assert(await composer.isEnabled());
+  });
+
   await t.test("split layout, document controls and settings", async () => {
     const divider = page.getByRole("separator", { name: "Resize Home" });
     assert.equal(await divider.getAttribute("aria-valuenow"), "44");
@@ -184,6 +225,7 @@ test("packed UI works from a clean external React application", async t => {
     await accept.click();
     const first = await page.evaluate(() => [fixture.verified[0], fixture.view("#adapter").state.doc.toString()]);
     assert.deepEqual(first, [[id, { from: 0, to: 5 }, "First line", "Second"], "First line"]);
+    assert.deepEqual(await page.evaluate(() => fixture.finished), []);
     await page.evaluate(() => { fixture.results.allowed = true; });
     await accept.click();
     assert.equal(await page.evaluate(() => fixture.results.edit), "Second line");
@@ -191,7 +233,30 @@ test("packed UI works from a clean external React application", async t => {
     assert.equal(await page.evaluate(() => fixture.results.edit), "First line");
     assert(await page.evaluate(() => fixture.adapter.history("redo")));
     assert.equal(await page.evaluate(() => fixture.results.edit), "Second line");
+    assert.deepEqual(await page.evaluate(() => fixture.finished), [id]);
+    const rejected = await page.evaluate(() => fixture.adapter.suggest({ from: 0, to: 6, quote: "Second" }, "Third"));
+    await page.locator("#adapter .sg-edit-reject").first().click();
+    assert.deepEqual(await page.evaluate(() => fixture.finished), [id, rejected]);
+    assert.equal(await page.evaluate(() => fixture.results.edit), "Second line");
   });
+
+  await t.test("review authorization sees the current range after the passage moves", async () => {
+    const id = await page.evaluate(() => {
+      fixture.results.allowed = false;
+      return fixture.adapter.suggest({ from: 7, to: 11, quote: "line" }, "draft");
+    });
+    const accept = page.locator("#adapter .sg-edit-accept").first();
+    await accept.waitFor();
+    await page.evaluate(() => fixture.view("#adapter").dispatch({ changes: { from: 0, insert: "A " } }));
+    await accept.click();
+    const check = await page.evaluate(() => [fixture.verified.at(-1), fixture.results.edit, fixture.finished]);
+    assert.deepEqual(check[0], [id, { from: 9, to: 13 }, "A Second line", "draft"]);
+    assert.equal(check[1], "A Second line");
+    assert(!check[2].includes(id));
+    await page.locator("#adapter .sg-edit-reject").first().click();
+    assert.equal(await page.evaluate(() => fixture.finished.at(-1)), id);
+  });
+
   await t.test("nonce-only hosts keep diagram source without inline styles", async () => {
     await page.evaluate(() => fixture.diagram());
     await page.locator(".chat-log code").filter({ hasText: "flowchart LR" }).waitFor();

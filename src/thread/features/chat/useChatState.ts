@@ -12,7 +12,7 @@ import type {
 } from "../../shared/models.js";
 import type { CodexImageInput } from "../../../models/codexImages.js";
 import type { ResolvedSkillMention } from "../../../models/codexSkills.js";
-import { resolveSelectedThreadId } from "../../shared/snapshotUtils.js";
+import { conversationKey, resolveSelectedThreadId } from "../../shared/snapshotUtils.js";
 import { toChatFileUploads, type ComposerFileAttachment } from "./composerFiles.js";
 import { errorMessage } from "../../../docs/api.js";
 
@@ -87,7 +87,7 @@ export function useChatState({
 }: UseChatStateParams): UseChatStateResult {
   const host = useThreadHost();
   const composerDraft = useComposerDraft(
-    JSON.stringify([snapshot.selectedWorkspaceId ?? "", resolveSelectedThreadId(snapshot) ?? ""]),
+    conversationKey(snapshot.selectedWorkspaceId, resolveSelectedThreadId(snapshot)),
     drafts
   );
   const { text: chatDraft, images: imageAttachments, files: fileAttachments } = composerDraft.draft;

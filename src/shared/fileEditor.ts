@@ -13,7 +13,9 @@ export type VerifyEdit = (
 ) => boolean;
 
 export interface FileEditorHost {
+  fileId?: string;
   verifyEdit?: VerifyEdit;
+  finishReview?(threadId: string): void;
   content: string;
   styleNonce?: string;
   diagrams?: boolean;

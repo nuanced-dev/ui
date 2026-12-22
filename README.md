@@ -1,6 +1,6 @@
 # Nuanced UI
 
-`@nuanced/ui` 0.1.0 contains the React components shared by Mew, Docs and Desktop.
+`@nuanced/ui` 0.1.1 contains the React components shared by Mew, Docs and Desktop.
 It includes Home, priorities, the thread and composer, a CodeMirror Markdown
 editor with inline suggestions, split panes, document controls and settings.
 The host provides data, storage and privileged operations.
@@ -18,12 +18,12 @@ npm run build
 npm pack --ignore-scripts
 ```
 
-The result is `nuanced-ui-0.1.0.tgz`. Copy the tarball to your React application
+The result is `nuanced-ui-0.1.1.tgz`. Copy the tarball to your React application
 and install it there. The package is private to npm and is distributed through
 this repository.
 
 ```sh
-npm install ./nuanced-ui-0.1.0.tgz react@19.2.4 react-dom@19.2.4
+npm install ./nuanced-ui-0.1.1.tgz react@19.2.4 react-dom@19.2.4
 ```
 
 Use an ESM browser bundler with CSS imports and dynamic imports. Keep one copy
@@ -62,7 +62,8 @@ export function createHome(bridge: HomeBridge) {
     selectThread: host.selectThread,
     element: <HomeThreads host={host} toolbar={false} openThread={host.selectThread}
       composer={{ settings: ["model", "reasoning"], attachments: false,
-        skills: false, allowFollowUp: false, destination: "Current document" }} />,
+        skills: false, allowFollowUp: false, allowQuestionDismiss: false,
+        destination: "Current document" }} />,
   };
 }
 ```
@@ -82,6 +83,12 @@ export function createHome(bridge: HomeBridge) {
   during a run. Map remote execution to `capabilities.remote` and
   `execution: "remote"`. Set `hostManaged` on independently available models
   and include `"pdf"` in `inputModalities` for PDF-capable models.
+- Pending questions keep Stop available and provide a button to focus the
+  current question. When follow-ups are enabled, Enter in the composer goes
+  to the question and keeps the draft. Set `allowQuestionDismiss: false` when
+  the host requires an answer or an explicit Stop. Otherwise Escape in the
+  question can submit an empty answer map. Answers marked `isSecret` remain
+  masked in the UI. The host still receives the actual answer.
 - Drafts, selection, dismissed previews and composer height are in memory by
   default. For opt-in persistence, pass `drafts={createDraftStore(storage, key)}`
   and a scoped `composer.preferences` store. The draft store persists only text.
@@ -110,10 +117,12 @@ uses a sandboxed frame with scripts disabled.
   it must return `true` to proceed. Check identity, current text and range against
   the approved passage. Document mentions, people and media have explicit
   providers or support callbacks.
-- For imperative hosts, `mountFileEditor(element, { content, change, error, verifyEdit })`
+- For imperative hosts, `mountFileEditor(element, { fileId, content, change, error, verifyEdit, finishReview })`
   returns `selection()`, `suggest(passage, replacement)`, `history("undo" | "redo")`
   and `destroy()`. The suggestion ID returned by `suggest` identifies the edit
-  thread for the guard. Dispose on close.
+  thread for the guard. Supply `finishReview(threadId)` to clear host review
+  state after acceptance, rejection or completion. A failed check leaves the
+  review open. The adapter generates an ID if `fileId` is omitted. Dispose on close.
 - Give `.workspace.home-split` a definite height and place `.home-slot`,
   `HomeDivider` and `.workspace-content` inside it. Put `BesideToolbar` first in the
   content pane. `HomeDivider` supports arrow keys, Home, End and a double-click

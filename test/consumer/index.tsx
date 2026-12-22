@@ -5,7 +5,7 @@ import {
   HomeDivider, HomeThreads, Icon, SettingsPage, SettingsRow, SettingsSection,
   captureAnchor, connectHost, createDraftStore, createEditorHistory,
   mountFileEditor, redo, setStyleNonce, undo,
-  type HomeRequest, type HomeThreadState, type PriorityList, type ThreadTarget, type VerifyEdit,
+  type HomeRequest, type HomeThreadState, type HomeThreadUi, type PriorityList, type ThreadTarget, type VerifyEdit,
 } from "@nuanced/ui";
 import "@nuanced/ui/style.css";
 import "./consumer.css";
@@ -19,6 +19,7 @@ const calls: HomeRequest[] = [];
 const events = new Set<(event: { scope: string }) => void>();
 let priorities: PriorityList = { revision: "r1", items: [{ id: "a", title: "Read draft", done: false, target: project }] };
 let running = false;
+let pendingPrompt: HomeThreadUi["pendingPrompt"];
 let release: (() => void) | undefined;
 const diagrams = document.documentElement.hasAttribute("data-diagrams");
 let diagram = diagrams;
@@ -43,7 +44,7 @@ function snapshot(target: ThreadTarget = home): HomeThreadState {
       record: { id: target.threadId, title: atHome ? "Home" : "Project task", role: atHome ? "home" : undefined,
         isArchived: false, createdAt: time, lastModified: time },
       ui: {
-        isStreaming: running, activeRequestId: running ? "pending" : undefined,
+        isStreaming: running, activeRequestId: running ? "pending" : undefined, pendingPrompt,
         chatMessages: [{ id: "response", kind: "text", role: "assistant", timestamp: time,
           content: diagram ? "```mermaid\nflowchart LR\nA --> B\n```" : atHome ? "A **draft** is ready." : "Project response" }],
       },
@@ -66,7 +67,10 @@ const host = connectHost({
         }
         return { ok: true, value: snapshot(input.target) };
       case "home-thread-act":
-        if (input.action.action === "cancel") running = false;
+        if (input.action.action === "cancel" || input.action.action === "input") {
+          running = false;
+          pendingPrompt = undefined;
+        }
         return { ok: true, value: {} };
       case "home-priorities": {
         if (input.change.revision !== priorities.revision) return { ok: false, error: "Stale revision" };
@@ -89,15 +93,17 @@ const styleNonce = document.querySelector<HTMLMetaElement>('meta[name="style-non
 setStyleNonce(styleNonce);
 const results = { open: "", artifact: "", document: "", edit: "", allowed: false, close: 0, expand: 0, settings: 0 };
 const verified: Parameters<VerifyEdit>[] = [];
+const finished: string[] = [];
 const errors: string[] = [];
 const adapter = mountFileEditor(document.getElementById("adapter")!, {
-  content: "First line", styleNonce,
+  fileId: "note", content: "First line", styleNonce,
   change(next) { results.edit = next; },
   error(message) { errors.push(message); },
   verifyEdit(...args) { verified.push(args); return results.allowed; },
+  finishReview(id) { finished.push(id); },
 });
 
-function Consumer() {
+function Consumer({ allowFollowUp = false }: { allowFollowUp?: boolean }) {
   const [text, setText] = useState("Draft");
   const close = () => { results.close++; };
   const expand = () => { results.expand++; };
@@ -108,7 +114,7 @@ function Consumer() {
           toolbar={false} actions={<div className="host-actions">Workspace</div>}
           openThread={target => { results.open = target.workspaceId + "/" + target.threadId; host.selectThread(target); }}
           composer={{
-            placeholder: "Write a message", runningPlaceholder: "Working", allowFollowUp: false,
+            placeholder: "Write a message", runningPlaceholder: "Working", allowFollowUp, allowQuestionDismiss: false,
             diagrams, attachments: false, settings: ["model"], skills: false, destination: "Current document",
             renderArtifact: message => <CommandButton variant="quiet" onClick={() => { results.artifact = message.id; }}>
               View result
@@ -143,12 +149,21 @@ function view(selector: string) {
 const root = createRoot(document.getElementById("root")!);
 root.render(<Consumer />);
 Object.assign(window, { fixture: {
-  calls, errors, results, verified, adapter, view, undo, redo, captureAnchor, drafts, events,
+  calls, errors, results, verified, finished, adapter, view, undo, redo, captureAnchor, drafts, events,
   back: () => host.selectThread(home),
   slow: () => host.selectThread({ workspaceId: "other", threadId: "work" }),
   waiting: () => Boolean(release),
   resume: () => { host.selectThread(project); release?.(); },
   diagram: () => { diagram = true; refresh(); },
   start: () => { running = true; refresh(); },
+  ask: (allowFollowUp = true) => {
+    root.render(<Consumer allowFollowUp={allowFollowUp} />);
+    running = true;
+    pendingPrompt = { kind: "user_input", request: { id: "choice", questions: [
+      { id: "label", question: "Draft label", isSecret: true },
+      { id: "style", question: "Choose a style", isOther: true, options: [{ label: "Brief" }, { label: "Detailed" }] },
+    ] } };
+    refresh();
+  },
   dispose: () => { root.unmount(); adapter.destroy(); },
 } });

@@ -1,0 +1,27 @@
+.editor .cm-editor .cm-tooltip.document-mention-menu { margin-top: var(--gap-compact); background: none; border: none; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.mention-list { width: 320px; max-width: calc(100vw - 48px); margin: 0; padding: 4px; list-style: none; background: var(--panel, var(--bg)); border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: 0 6px 20px var(--docs-shadow-mentions); }
+.sg-reply { position: relative; }
+.sg-reply > .mention-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); width: auto; max-width: none; }
+.mention-option { display: flex; align-items: center; gap: 8px; min-width: 0; height: 26px; padding: 0 var(--gap-compact); border-radius: calc(var(--radius-control) - 2px); color: var(--text); font-size: 12px; cursor: default; }
+.mention-option.is-active { background: var(--accent-bg); color: var(--strong); }
+.mention-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-login { margin-left: auto; flex-shrink: 0; color: var(--dim); font-size: 11px; }
+.sg-message.is-target { border-radius: var(--radius-control); background: var(--accent-bg); box-shadow: 0 0 0 4px var(--accent-bg); transition: background 600ms var(--ease-out), box-shadow 600ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .sg-message.is-target { transition: none; } }
+.md-mention { padding: 0 var(--gap-badge); margin: 0 calc(-1 * var(--gap-hairline)); border-radius: 4px; background: var(--accent-bg); color: var(--accent); font-weight: 500; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (forced-colors: active) { .md-mention { background: none; color: LinkText; text-decoration: underline dotted; } }
+.mention-agent-mark { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; background: var(--strong); color: var(--bg); }
+.mention-agent-mark .icon { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+.mention-option.is-agent + .mention-option { position: relative; margin-top: var(--gap-label); }
+.mention-option.is-agent + .mention-option::before { content: ""; position: absolute; left: 6px; right: 6px; top: -5px; border-top: 1px solid var(--line); }
+.md-mention.is-agent { background: none; color: var(--strong); box-shadow: inset 0 0 0 1px var(--accent-border); }
+@media (forced-colors: active) { .md-mention.is-agent { box-shadow: none; color: DocsText; text-decoration: underline; } }
+.mention-document-mark { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 4px; background: var(--line); color: var(--muted); }
+.mention-document-mark .icon { width: 11px; height: 11px; }
+.mention-option.is-active .mention-document-mark { color: var(--strong); }
+.mention-option.is-document .mention-login { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.markdown a.md-doc-mention { display: inline-flex; align-items: baseline; gap: var(--gap-badge); padding: 0 4px 0 var(--gap-badge); margin: 0 calc(-1 * var(--gap-hairline)); border-radius: 4px; background: var(--line); color: var(--strong); font-weight: 500; text-decoration: none; cursor: pointer; }
+.markdown a.md-doc-mention .icon { align-self: center; width: 11px; height: 11px; flex-shrink: 0; color: var(--muted); }
+.markdown a.md-doc-mention:hover { background: var(--accent-bg); color: var(--accent); }
+.markdown a.md-doc-mention:hover .icon { color: var(--accent); }
+@media (forced-colors: active) { .markdown a.md-doc-mention { background: none; color: LinkText; text-decoration: underline; } }

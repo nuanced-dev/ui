@@ -1,0 +1,5 @@
+.nuanced-thread-ui.docs-home { flex: 1; min-width: 0; min-height: 0; --surface-canvas: var(--bg); }
+.nuanced-thread-ui.docs-home .chat { --chat-column-max-width: 720px; }
+.nuanced-thread-ui.docs-home :is(.chat-log, .composer-wrap) { padding-left: var(--pane-inset); padding-right: var(--pane-inset); }
+.nuanced-thread-ui.docs-home .chat-log { scrollbar-gutter: stable both-edges; }
+.home-split .nuanced-thread-ui.docs-home a.thread-link-chip { display: inline-block; max-width: 100%; vertical-align: bottom; }

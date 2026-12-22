@@ -1,0 +1,9 @@
+:root {
+  --dt-radius-chip: 4px;
+  --dt-radius-control: 6px;
+  --dt-radius-panel: 10px;
+  --dt-radius-dialog: 12px;
+  --dt-control-sm: 24px;
+  --dt-control-md: 28px;
+  --dt-control-lg: 32px;
+}

@@ -1,0 +1,100 @@
+.active-work {
+  position: relative;
+  max-width: var(--chat-column-max-width);
+  margin: 0 auto -8px;
+  padding: 0 4px 8px;
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  border: 1px solid var(--stroke-subtle);
+  border-radius: var(--dt-radius-panel) var(--dt-radius-panel) 0 0;
+  font-size: 13px;
+}
+
+.active-work button, .active-work h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 var(--gap-control);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.active-work button {
+  cursor: pointer;
+}
+
+.active-work button:focus-visible {
+  outline: 2px solid var(--stroke-strong);
+  outline-offset: -2px;
+}
+
+.active-work > button {
+  color: var(--dt-ink-2);
+}
+
+.active-work > button:is(:hover, :focus-visible) {
+  color: var(--dt-ink);
+}
+
+.active-work-list button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.active-work span, .active-work small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-work span {
+  flex: 1;
+}
+
+.active-work small {
+  max-width: 45%;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.active-work-list {
+  position: absolute;
+  bottom: 100%;
+  inset-inline: -1px;
+  z-index: 2;
+  max-height: min(380px, 44vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-elevated);
+  border: 1px solid var(--stroke-subtle);
+  border-radius: var(--dt-radius-panel) var(--dt-radius-panel) 0 0;
+  padding: var(--gap-compact);
+  box-shadow: 0 -10px 30px var(--electron-activity-shadow);
+}
+
+.active-work:has(.active-work-list) {
+  border-radius: 0;
+}
+
+.active-work button[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+.active-work h3, .active-work p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding: 8px var(--gap-control);
+}
+
+.active-work h3 svg {
+  color: color-mix(in srgb, var(--electron-activity-violet) 80%, var(--text-primary));
+}
+
+.active-work section[aria-label="Needs you"] h3 svg, .active-work > button small {
+  color: color-mix(in srgb, var(--electron-activity-amber) 70%, var(--text-primary));
+}

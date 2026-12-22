@@ -1,0 +1,67 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "../detent/theme.css";
+@import "./styles/foundation.css" layer(components);
+@import "./styles/layout.css" layer(components);
+@import "./styles/header-and-panes.css" layer(components);
+@import "./features/chat/chat.css" layer(components);
+@import "./features/chat/styles/media.css" layer(components);
+@import "./features/filePreview/filePreview.css" layer(components);
+@import "./styles/detent-bridge.css";
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./";
+@source "../detent";
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-sidebar-panel: var(--sidebar-panel);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-muted: var(--accent-muted);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --color-error: var(--error);
+}
+
+.nuanced-thread-ui {
+  font-size: 16px;
+  line-height: normal;
+}
+
+.nuanced-thread-ui-floating {
+  display: contents;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.nuanced-thread-ui-floating .dialog-overlay:has(+ .image-lightbox-content) {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--surface-overlay);
+  backdrop-filter: blur(6px);
+}
+
+.nuanced-thread-ui-floating .image-lightbox-content {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+}
+
+.nuanced-thread-ui .composer-destination {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-compact);
+  padding: var(--gap-compact) var(--gap-control);
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

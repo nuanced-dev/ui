@@ -1,0 +1,185 @@
+.media-figure {
+  --media-max-height: min(56vh, 420px);
+  --media-gutter: 28px;
+  --media-radius: 8px;
+  --media-hairline: color-mix(in srgb, var(--text-primary) 10%, transparent);
+
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding-right: var(--media-gutter);
+}
+
+.chat-log-column > .media-figure {
+  margin-top: 16px;
+  content-visibility: visible;
+}
+
+.chat-log-column > .media-figure + .media-figure {
+  margin-top: var(--gap-section);
+}
+
+.chat-log-column > .media-figure + .chat-message-assistant,
+.chat-log-column > .chat-message-assistant:has(> .assistant-document > .media-figure) + .chat-message-assistant {
+  margin-top: var(--gap-group);
+}
+
+.assistant-markdown .media-figure {
+  margin: 4px 0 16px;
+  padding-right: 0;
+}
+
+.assistant-markdown > .media-figure:last-child {
+  margin-bottom: 0;
+}
+
+.media-figure-body {
+  position: relative;
+  min-width: 0;
+}
+
+.media-figure-visualization .visualization-frame {
+  width: calc(100% + 28px);
+  margin: -8px calc(-1 * var(--gap-group)) calc(-1 * var(--gap-compact));
+}
+
+.media-figure .file-preview-image,
+.media-figure .file-preview-video {
+  display: block;
+  place-items: normal;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.media-figure .file-preview-image-open {
+  display: inline-block;
+  vertical-align: top;
+  border-radius: var(--media-radius);
+}
+
+.media-figure .file-preview-image img,
+.media-figure .file-preview-video video {
+  display: block;
+  max-width: 100%;
+  max-height: var(--media-max-height);
+  border-radius: var(--media-radius);
+  outline: 1px solid var(--media-hairline);
+  outline-offset: -1px;
+}
+
+.media-figure .file-preview-video video {
+  width: min(100%, calc(420px * var(--media-ratio, 1.7778)));
+  height: auto;
+  aspect-ratio: var(--media-ratio, 16 / 9);
+  background: var(--electron-media-black);
+}
+
+.media-figure .file-preview-video-notice {
+  margin-top: var(--gap-compact);
+}
+
+.media-figure-placeholder {
+  display: grid;
+  place-items: center;
+  width: min(100%, calc(420px * 1.7778));
+  max-height: var(--media-max-height);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--media-radius);
+  background: var(--surface-interactive);
+}
+
+.media-figure[data-media-kind="image"] .media-figure-placeholder {
+  width: min(100%, calc(420px * 1.5));
+  aspect-ratio: 3 / 2;
+}
+
+.media-figure-error,
+.media-figure .pane-preview-error {
+  padding: var(--gap-control) 12px;
+  border-radius: var(--media-radius);
+  background: var(--surface-interactive);
+  color: var(--text-secondary);
+  font-size: calc(12px * var(--app-font-scale));
+  line-height: 1.5;
+}
+
+.media-figure .file-preview-image-open:focus-visible,
+.media-figure video:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.media-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  margin-top: var(--gap-compact);
+  color: var(--text-tertiary);
+  font-size: calc(12px * var(--app-font-scale));
+  line-height: 1.5;
+}
+
+.media-caption-text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.media-caption-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-caption-detail {
+  flex-shrink: 0;
+}
+
+.media-caption-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--gap-micro);
+  margin-right: calc(-1 * var(--gap-compact));
+}
+
+.media-caption-action {
+  padding: var(--gap-hairline) var(--gap-compact);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard);
+}
+
+.media-caption-action:hover {
+  background: var(--surface-interactive-hover);
+  color: var(--text-primary);
+}
+
+.media-caption-action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+  color: var(--text-primary);
+}
+
+.media-caption-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-caption-action {
+    transition: none;
+  }
+}

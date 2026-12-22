@@ -1,0 +1,73 @@
+:root {
+  --dt-bg: var(--bg);
+  --dt-surface: var(--panel);
+  --dt-surface-2: color-mix(in srgb, var(--strong) 7%, transparent);
+  --dt-surface-3: var(--accent-bg);
+  --dt-line: var(--line);
+  --dt-line-strong: color-mix(in srgb, var(--strong) 14%, transparent);
+  --dt-ink: var(--strong);
+  --dt-ink-2: var(--text);
+  --dt-ink-3: var(--muted);
+  --dt-accent: var(--accent);
+  --dt-primary: var(--accent);
+  --dt-on-primary: var(--button-ink);
+  --dt-danger: var(--error);
+  --dt-ok: var(--success);
+  --dt-warn: var(--warn);
+  --dt-focus: var(--accent);
+  --dt-elev-primary: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.5);
+  --dt-elev-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 0 0 1px var(--dt-line-strong), 0 1px 2px rgb(0 0 0 / 0.4);
+  --dt-elev-raised-hover: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px color-mix(in srgb, var(--strong) 22%, transparent), 0 1px 2px rgb(0 0 0 / 0.4);
+  --dt-elev-float: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px var(--dt-line-strong), 0 16px 36px -10px rgb(0 0 0 / 0.7);
+  --dt-elev-modal: 0 0 0 1px var(--dt-line-strong), 0 28px 70px -16px rgb(0 0 0 / 0.8);
+}
+:root[data-theme="light"] {
+  --dt-elev-primary: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(0 0 0 / 0.14);
+  --dt-elev-raised: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+  --dt-elev-raised-hover: 0 0 0 1px var(--dt-line-strong), 0 1px 2px rgb(0 0 0 / 0.08);
+  --dt-elev-float: 0 0 0 1px var(--line), 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 28px -8px rgb(0 0 0 / 0.18);
+  --dt-elev-modal: 0 0 0 1px var(--line), 0 4px 8px rgb(0 0 0 / 0.04), 0 28px 60px -16px rgb(0 0 0 / 0.26);
+}
+.primary, .sg-send { border-color: transparent; box-shadow: var(--tactile-shadow, var(--dt-elev-primary)); transition: background-color var(--micro-duration) ease-out, box-shadow var(--micro-duration) ease-out; }
+.primary:not(:disabled):hover, .sg-send:not(:disabled):hover { filter: none; background: color-mix(in oklch, var(--accent), var(--strong) 12%); }
+.secondary, .settings-button, .sg-edit-actions .sg-action {
+  border-color: transparent;
+  background: var(--dt-surface);
+  box-shadow: var(--tactile-shadow, var(--dt-elev-raised));
+  transition: box-shadow var(--micro-duration) ease-out, color var(--micro-duration) ease-out;
+}
+.secondary:not(:disabled):hover, .settings-button:not(:disabled):hover, .sg-edit-actions .sg-action:hover {
+  background: var(--dt-surface);
+  box-shadow: var(--tactile-shadow-hover, var(--dt-elev-raised-hover));
+}
+.sg-edit-actions .sg-action.is-primary, .sg-edit-controls .sg-edit-accept { border-color: transparent; background: var(--success); color: var(--bg); font-weight: 500; box-shadow: var(--tactile-shadow, var(--dt-elev-primary)); }
+.sg-edit-actions .sg-action.is-primary:hover, .sg-edit-controls .sg-edit-accept:hover { filter: none; background: color-mix(in oklch, var(--success), var(--strong) 12%); color: var(--bg); box-shadow: var(--tactile-shadow, var(--dt-elev-primary)); }
+.sg-edit-controls .sg-edit-reject { border-color: transparent; background: var(--dt-surface); box-shadow: var(--tactile-shadow, var(--dt-elev-raised)); }
+.sg-edit-controls .sg-edit-reject:hover { box-shadow: var(--tactile-shadow-hover, var(--dt-elev-raised-hover)); }
+.sg-note.is-popover, .docs-menu, .mention-list, .document-find, .editor .cm-editor .cm-tooltip.link-editor { border-color: transparent; box-shadow: var(--dt-elev-float); }
+.sg-thread.is-selected { box-shadow: var(--dt-elev-float); }
+:is(.settings-row select):focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+:is(.document-find-field):focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.sg-reply:has(.sg-reply-input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.settings-row select {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--dt-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+  box-shadow: var(--tactile-shadow, var(--dt-elev-raised));
+  padding: 0 28px 0 var(--gap-control);
+  transition: box-shadow var(--micro-duration) ease-out;
+}
+.settings-row select:hover:not(:disabled) { box-shadow: var(--tactile-shadow-hover, var(--dt-elev-raised-hover)); }
+.sg-dot { width: 8px; height: 8px; opacity: .9; box-shadow: 0 0 0 2px var(--bg); }
+.sg-dot.has-edit { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px color-mix(in srgb, var(--success) 55%, transparent); }
+.sg-thread-head .sg-complete { opacity: .7; }
+.settings-content { gap: 32px; }
+.settings-row { min-height: 40px; padding: 8px 0; }
+.sg-note[aria-label="New comment"] .sg-reply > .mention-list { top: auto; bottom: calc(100% + 4px); }
+.sg-thread-head .sg-complete { opacity: 1; color: var(--muted); }
+.sg-thread-head .sg-complete:hover { background: var(--line); color: var(--success); }

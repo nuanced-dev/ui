@@ -1,0 +1,24 @@
+.docs-home .priorities [hidden] { display: none; }
+.docs-home .priorities:has(.active-work-list[hidden]) { border-radius: var(--dt-radius-panel) var(--dt-radius-panel) 0 0; }
+.priorities strong { white-space: nowrap; }
+.priority-row { display: flex; gap: 8px; align-items: center; min-height: 38px; padding: 0 8px; }
+.priority-row[draggable=true] { cursor: grab; }
+.priority-row strong, .priority-row input[type=text], .priorities textarea { flex: 1; min-width: 0; }
+.priorities .priority-row button, .priorities .priority-review button { width: auto; font-size: 12px; color: var(--text-secondary); padding: 0 8px; }
+.priority-row .priority-thread { max-width: 30%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.priorities input[type=text], .priorities input[type=password], .priorities textarea {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.priorities input[type=checkbox] { appearance: auto; width: 15px; height: 15px; }
+.priorities input:checked + input { text-decoration: line-through; color: var(--text-secondary); }
+.priorities input:focus, .priorities textarea, .priority-review input { border-color: var(--stroke-strong); }
+.priority-review { padding: 8px 24px; }
+.priority-review p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.priority-review textarea { width: 100%; }
+.priorities .priority-review button { display: inline-flex; color: var(--text-primary); }
+.priorities .priority-grip { flex: none; cursor: grab; color: var(--text-secondary); }

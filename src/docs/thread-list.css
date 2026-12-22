@@ -1,0 +1,30 @@
+.toolbar-actions > button.home-threads-trigger { flex: none; gap: var(--gap-compact); padding: var(--gap-compact) var(--gap-control) var(--gap-compact) 8px; white-space: nowrap; }
+.home-threads { position: fixed; z-index: 30; width: 320px; max-width: calc(100vw - 16px); max-height: min(520px, 76vh); overflow: hidden auto; padding: var(--gap-compact); display: grid; gap: var(--gap-micro); background: var(--panel); border-radius: var(--radius-panel); box-shadow: 0 0 0 1px var(--line), 0 12px 36px var(--docs-shadow-mid); font-size: 12px; color: var(--text); animation: sg-fade-in 120ms ease-out; scrollbar-width: thin; }
+.home-threads-group { display: flex; align-items: center; gap: var(--gap-compact); min-height: var(--control-md); margin-top: var(--gap-compact); padding: 0 var(--gap-micro) 0 8px; color: var(--dim); font-size: 10px; }
+.home-threads-group > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-threads-group button { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0 var(--gap-compact); border-radius: var(--radius-chip); color: var(--muted); font-size: 10px; }
+.home-threads-group button:hover, .home-threads-group button:focus-visible { background: var(--line); color: var(--strong); }
+.home-threads-group .icon { width: 11px; height: 11px; }
+.home-threads-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--control-md); padding: 4px 8px; border-radius: var(--radius-control); text-align: left; color: var(--text); }
+.home-threads-row:hover, .home-threads-row:focus-visible, .home-threads-row[aria-current="true"] { background: var(--line); color: var(--strong); outline: none; }
+.home-threads-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-threads-row.unread .home-threads-title { color: var(--strong); font-weight: 500; }
+.home-threads-state { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; }
+.home-threads-state[data-status="running"] { border: 1.5px solid var(--line); border-top-color: var(--accent); animation: home-threads-spin 800ms linear infinite; }
+.home-threads-state[data-status="approval_needed"], .home-threads-state[data-status="input_needed"] { background: var(--warn); }
+.home-threads-state[data-status="awaiting_review"] { background: var(--success); }
+.home-threads-state[data-status="failed"] { background: var(--error); }
+.home-threads-state[data-unread] { background: var(--accent); }
+.home-threads-mark { flex-shrink: 0; padding: var(--gap-hairline) var(--gap-tight); border-radius: var(--radius-chip); background: var(--line); color: var(--muted); font-size: 9px; }
+.home-threads-empty, .home-threads-error { padding: 4px 8px; color: var(--dim); font-size: 11px; line-height: 1.5; }
+.home-threads-error { color: var(--error); }
+.home-threads-archived > summary { list-style: none; cursor: default; }
+.home-threads-archived > summary::-webkit-details-marker { display: none; }
+.home-threads-archived .home-threads-row { color: var(--muted); }
+.home-threads-restore { flex-shrink: 0; color: var(--accent); font-size: 11px; }
+.home-threads-restore:hover { text-decoration: underline; }
+.home-thread-title-input { min-width: 120px; max-width: 60%; height: var(--control-sm); padding: 0 var(--gap-compact); border: 1px solid var(--accent-border); border-radius: var(--radius-chip); background: var(--bg); color: var(--strong); font: inherit; field-sizing: content; -webkit-app-region: no-drag; }
+.home-thread-notice { justify-content: space-between; }
+.home-thread-notice > span { flex: 1; min-width: 0; }
+@keyframes home-threads-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .home-threads, .home-threads-state[data-status="running"] { animation: none; } }

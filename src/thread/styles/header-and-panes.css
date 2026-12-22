@@ -1,0 +1,31 @@
+.screen {
+  background: var(--surface-app);
+}
+
+.layout {
+  background: var(--surface-app);
+}
+
+.thread-window-screen {
+  background: var(--surface-app);
+}
+
+.thread-window-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.thread-window-layout .pane-chat {
+  grid-column: 1;
+  grid-row: 1 / 2;
+}
+
+.pane {
+  background: transparent;
+}
+
+.pane-chat {
+  background: var(--surface-canvas);
+  transform-origin: left center;
+}

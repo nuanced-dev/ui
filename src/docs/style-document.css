@@ -1,0 +1,22 @@
+.document-experience { container: experience / inline-size; }
+.document-experience > .document-scroll { flex: 1 1 auto; min-width: 0; }
+.document-experience > [hidden] { display: none; }
+.md-links-open .md-link:not(.md-link-editing) { cursor: pointer; }
+.md-links-open .md-link:not(.md-link-editing):hover { text-decoration: underline; text-underline-offset: 3px; }
+.editor .cm-editor .md-link-draft { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.editor .cm-editor .cm-tooltip.link-editor { display: flex; align-items: center; gap: 4px; margin-top: var(--gap-compact); padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: 0 8px 24px var(--docs-shadow-mid); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.link-editor input { width: 280px; max-width: calc(100vw - 220px); height: var(--control-md); padding: 0 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--strong); font-size: 12px; outline: none; }
+.link-editor input::placeholder { color: var(--dim); }
+.link-editor input:focus-visible { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.link-editor button { flex-shrink: 0; height: var(--control-md); padding: 0 var(--gap-control); border-radius: var(--radius-control); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.link-editor-apply { background: var(--accent); color: var(--docs-on-fill); }
+.link-editor-apply:disabled { opacity: .45; }
+.link-editor-remove { color: var(--muted); }
+.link-editor-remove:hover { background: var(--line); color: var(--strong); }
+
+.editor [data-marker-width] { margin-left: calc(-1ch * attr(data-marker-width type(<number>), 0)); }
+.editor [data-list-indent] {
+  --list-indent: calc(1ch * attr(data-list-indent type(<number>), 0));
+  padding-left: var(--list-indent);
+  text-indent: calc(-1 * var(--list-indent));
+}

@@ -1,0 +1,42 @@
+.editor .cm-editor .md-media-remove { appearance: none; position: absolute; z-index: 2; top: 6px; right: 6px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--panel) 92%, transparent); box-shadow: var(--dt-elev-raised); color: var(--muted); font: inherit; line-height: 0; text-indent: 0; cursor: pointer; user-select: none; opacity: 0; transition: opacity var(--micro-duration, 150ms) ease-out, color var(--micro-duration, 150ms) ease-out, background-color var(--micro-duration, 150ms) ease-out; -webkit-tap-highlight-color: transparent; }
+.editor .cm-editor .md-media-remove::after { content: ""; position: absolute; inset: -4px; }
+.editor .cm-editor .md-media-remove svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.editor .cm-editor .md-media-remove:hover { background: var(--panel); color: var(--strong); }
+.editor .cm-editor .md-media-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.editor .cm-editor .md-media-removable:hover .md-media-remove, .editor .cm-editor .md-media-removable:focus-within .md-media-remove { opacity: 1; }
+.editor .cm-editor .md-image.md-media-removable:has(img) { position: relative; }
+.editor .cm-editor .md-image.md-media-removable:has(img) .md-media-remove { top: 12px; }
+.editor .cm-editor .md-image.md-media-removable:not(:has(img)) .md-media-remove, .editor .cm-editor .md-video-stage:empty + .md-media-remove { position: relative; top: auto; right: auto; width: 18px; height: 18px; margin-left: var(--gap-compact); vertical-align: middle; background: transparent; box-shadow: none; opacity: 1; }
+.editor .cm-editor .md-image-expand { appearance: none; display: block; max-width: 100%; margin: var(--gap-compact) 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; line-height: 0; cursor: zoom-in; }
+.editor .cm-editor .md-image-expand img { margin: 0; cursor: zoom-in; }
+.editor .cm-editor .md-image-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.editor .cm-editor .md-video.md-media-removable .md-video-frame { display: inline-block; max-width: 100%; vertical-align: top; }
+.editor .cm-editor .md-video.md-media-removable .md-video-stage { display: block; }
+.editor .cm-editor .md-video.md-media-removable .md-video-placeholder { width: 480px; max-width: 100%; }
+.editor .cm-editor .md-preview-bar .md-media-remove { position: relative; top: auto; right: auto; width: 22px; height: 22px; border-radius: var(--radius-control); background: transparent; box-shadow: none; opacity: 1; }
+.editor .cm-editor .md-preview-bar .md-media-remove:hover { background: var(--line); color: var(--text); }
+.editor .cm-editor .md-media-removable .md-preview:not(.md-preview-failed) .md-preview-bar { padding: 0 var(--gap-hairline); }
+.editor .cm-editor .md-media-removable .md-preview:not(.md-preview-failed) .md-preview-bar:has(.md-preview-state:not(:empty)) { padding-left: 8px; }
+.editor .cm-editor .md-media-removable:hover .md-preview-bar, .editor .cm-editor .md-media-removable:focus-within .md-preview-bar { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .editor .cm-editor .md-media-remove { opacity: 1; }
+  .editor .cm-editor .md-media-remove::after { inset: -10px; }
+  .editor .cm-editor .md-media-removable .md-preview-bar { opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .editor .cm-editor .md-media-remove, .image-viewer-stack { transition: none; animation: none; } }
+.image-viewer { position: fixed; inset: 0; box-sizing: border-box; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; overflow: hidden; -webkit-app-region: no-drag; }
+.image-viewer[open] { display: grid; place-items: center; }
+.image-viewer::backdrop { background: var(--docs-dark-media); backdrop-filter: blur(6px); }
+:root[data-theme="light"] .image-viewer::backdrop { background: var(--docs-light-media); }
+.image-viewer-stack { display: inline-flex; flex-direction: column; align-items: center; min-width: 0; max-width: min(1200px, calc(100vw - 48px)); max-height: calc(100vh - 48px); animation: image-viewer-in var(--micro-duration, 150ms) var(--ease-out) both; }
+.image-viewer-title { box-sizing: border-box; min-width: 0; max-width: min(760px, calc(100vw - 80px)); margin: 0; padding: var(--gap-row) var(--gap-group) 8px; overflow: hidden; border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--panel); color: var(--strong); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.image-viewer-frame { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; border-radius: 10px; line-height: 0; }
+.image-viewer-image { display: block; max-width: min(1200px, calc(100vw - 48px)); max-height: calc(100vh - 90px); border-radius: 10px; object-fit: contain; }
+.image-viewer-dismiss { appearance: none; position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: var(--dt-elev-float); color: var(--strong); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
+.image-viewer-dismiss:hover { background: var(--panel); }
+.image-viewer-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes image-viewer-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 640px) {
+  .image-viewer-stack { max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
+  .image-viewer-image { max-width: calc(100vw - 24px); max-height: calc(100vh - 72px); }
+}

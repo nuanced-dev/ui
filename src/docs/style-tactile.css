@@ -1,0 +1,98 @@
+:is(button, a).tactile-button {
+  --tactile-ground: var(--panel);
+  --tactile-fill: var(--accent);
+  --tactile-ink: var(--button-ink);
+  --tactile-edge-width: .5px;
+  --tactile-edge: var(--tactile-fill);
+  --tactile-edge-hover: var(--tactile-edge);
+  --tactile-drop: var(--docs-shadow-tactile);
+  --tactile-hover: color-mix(in srgb, var(--tactile-fill) 93%, var(--tactile-ink));
+  --tactile-press-scale: .97;
+  --tactile-shadow: 0 0 0 var(--tactile-edge-width) var(--tactile-edge), 0 1px 2px var(--tactile-drop);
+  --tactile-shadow-hover: 0 0 0 var(--tactile-edge-width) var(--tactile-edge-hover), 0 1px 2px var(--tactile-drop);
+  --tactile-transition: transform var(--micro-duration) var(--ease-out), background-color var(--micro-duration) var(--ease-out), box-shadow var(--micro-duration) var(--ease-out), opacity var(--micro-duration) var(--ease-out);
+  background: var(--tactile-fill);
+  box-shadow: var(--tactile-shadow);
+}
+
+:is(button, a).tactile-button, :is(.sg-edit-actions) :is(button, a).tactile-button {
+  transition: var(--tactile-transition);
+}
+
+:is(button, a).tactile-button:not(.tactile-raised) {
+  color: var(--tactile-ink);
+}
+
+:is(button, a).tactile-button.tactile-success {
+  --tactile-fill: var(--success);
+  --tactile-ink: var(--bg);
+  --tactile-hover: color-mix(in oklch, var(--success), var(--strong) 12%);
+}
+
+:is(button, a).tactile-button.tactile-danger {
+  --tactile-fill: var(--docs-danger-fill);
+  --tactile-ink: var(--docs-white);
+}
+
+:is(button, a).tactile-button.tactile-raised {
+  --tactile-fill: var(--dt-surface);
+  --tactile-edge: color-mix(in srgb, var(--strong) 16%, var(--tactile-fill));
+  --tactile-edge-hover: color-mix(in srgb, var(--strong) 26%, var(--tactile-fill));
+  --tactile-hover: var(--tactile-fill);
+  border-color: transparent;
+}
+
+.settings-page .tactile-button,
+.empty-document .tactile-button,
+.sg-reply .tactile-button,
+.editor .sg-edit-controls .tactile-button {
+  --tactile-ground: var(--bg);
+}
+
+:root[data-theme="light"] .tactile-button {
+  --tactile-edge-width: 1px;
+  --tactile-edge: var(--tactile-ground);
+  --tactile-drop: color-mix(in srgb, var(--strong) 12%, transparent);
+  --tactile-hover: color-mix(in srgb, var(--tactile-fill) 97%, var(--tactile-ink));
+}
+
+:root[data-theme="light"] .tactile-button.tactile-success {
+  --tactile-hover: color-mix(in oklch, var(--success), var(--strong) 12%);
+}
+
+:root[data-theme="light"] .tactile-button.tactile-raised {
+  --tactile-edge: var(--line);
+  --tactile-edge-hover: var(--dt-line-strong);
+  --tactile-drop: color-mix(in srgb, var(--strong) 8%, transparent);
+  --tactile-hover: var(--tactile-fill);
+}
+
+:is(button, a).tactile-button:not(:disabled):hover {
+  background: var(--tactile-fill);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a).tactile-button:not(:disabled):hover {
+    background: var(--tactile-hover);
+    box-shadow: var(--tactile-shadow-hover);
+  }
+}
+
+:is(button, a).tactile-button:not(:disabled):active {
+  background: var(--tactile-hover);
+}
+
+:is(button, a).tactile-button:not(:disabled):active:not(:focus-visible) {
+  transform: scale(var(--tactile-press-scale));
+}
+
+:is(button, a).tactile-button:focus-visible, :is(button, a).tactile-button:disabled {
+  --tactile-transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a).tactile-button {
+    --tactile-press-scale: 1;
+    --tactile-transition: none;
+  }
+}

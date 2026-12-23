@@ -1,4 +1,5 @@
 export type HomeChildStatus =
+  | "queued"
   | "running"
   | "approval_needed"
   | "input_needed"

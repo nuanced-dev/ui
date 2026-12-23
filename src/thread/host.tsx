@@ -9,6 +9,8 @@ export type ThreadHost = ReturnType<typeof localThreadApi>;
 export type UiPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export interface ComposerOptions {
+  /** Stable per-host prefix for controls and external labels targeting `<prefix>-composer-input`. */
+  idPrefix?: string;
   preferences?: UiPreferences;
   settings?: readonly ComposerSettingKey[];
   attachments?: boolean;

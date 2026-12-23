@@ -7,6 +7,7 @@ import { errorMessage } from "./api.js";
 import { Icon } from "./icons.js";
 
 const STATUS_LABELS: Record<HomeThreadListItem["status"], string | undefined> = {
+  queued: "Queued",
   running: "Running",
   approval_needed: "Needs approval",
   input_needed: "Needs your answer",

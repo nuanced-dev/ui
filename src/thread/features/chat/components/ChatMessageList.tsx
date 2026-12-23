@@ -206,8 +206,10 @@ function UserTextMessage({
   const copyText = buildUserMessageCopyText(message);
   const hasCopyAction = copyText.length > 0;
   const { copyState, handleCopy } = useClipboardCopy(copyText);
+  const incoming = message.isSelf === false;
   const messageBubble = (
-    <div className="chat-message chat-message-user" data-anchor-id={hasCopyAction ? undefined : message.id}>
+    <div className="chat-message chat-message-user" data-incoming={incoming || undefined} data-anchor-id={hasCopyAction ? undefined : message.id}>
+      {message.participant?.trim() && <bdi className="message-participant">{message.participant}</bdi>}
       <div className="message-content overflow-x-auto">
         <UserMessageTextContent message={message} />
         <UserMessageSpecPassages message={message} />
@@ -226,6 +228,7 @@ function UserTextMessage({
   return (
     <div
       className="chat-message chat-message-user-copy-host chat-message-copy-host"
+      data-incoming={incoming || undefined}
       data-anchor-id={message.id}
       data-copy-state={copyState !== "idle" ? copyState : undefined}
     >

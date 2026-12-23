@@ -27,6 +27,9 @@ export interface SpecPassageAttachment {
 }
 
 export interface TextChatMessage extends ChatMessageBase {
+  participant?: string;
+  /** Human messages default to the current user. Assistant messages use their own presentation. */
+  isSelf?: boolean;
   visualization?: ChatVisualization;
   kind: "text";
   isStreaming?: boolean;

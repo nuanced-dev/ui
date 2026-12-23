@@ -61,6 +61,8 @@ function focusComposerByDefault(composer: HTMLTextAreaElement | null, moment: Fo
   const active = document.activeElement;
   if (active === composer) return;
   if (active instanceof HTMLElement && active !== document.body) {
+    const activePane = active.closest(".pane-chat");
+    if (activePane && !activePane.contains(composer)) return;
     if (moment === "opened" && active.closest(".active-work")) return;
     if (moment === "usable" || moment === "returned-to-keyboard-focus") return;
     if (isTypingTarget(active) || active.tagName === "IFRAME") return;

@@ -12,6 +12,7 @@ import type { PaneTarget } from "../../shared/linkTargets.js";
 
 export interface LocalThreadListItem {
   status?: string;
+  canCancel?: boolean;
   threadId: string;
   title: string;
   isArchived: boolean;
@@ -117,8 +118,8 @@ export function localThreadSnapshot(input: LocalThreadSnapshotInput): AppSnapsho
     activeWork: input.activeWork,
     specSidebarIndicators: input.activeWork ? input.projects.flatMap(project => project.threads.flatMap(item => {
       const kind = item.status;
-      if (kind !== "running" && kind !== "approval_needed" && kind !== "input_needed") return [];
-      return [{ workspaceId: project.id, specId: item.threadId, kind }];
+      if (kind !== "queued" && kind !== "running" && kind !== "approval_needed" && kind !== "input_needed") return [];
+      return [{ workspaceId: project.id, specId: item.threadId, kind, canCancel: item.canCancel }];
     })) : undefined,
     workspaces: projects.length > 0 || !workspace ? projects : [workspace],
     globalHomeThread: homeRecord(input),

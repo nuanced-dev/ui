@@ -42,7 +42,7 @@ export function formatReasoningEffortLabel(value: string): string {
 
 export function extractComposerMessageHistory(messages: ChatMessage[]): string[] {
   return messages.flatMap((message) => {
-    if (message.kind !== "text" || message.role !== "user" || message.content.trim().length === 0) {
+    if (message.kind !== "text" || message.role !== "user" || message.isSelf === false || message.content.trim().length === 0) {
       return [];
     }
     return [message.content];

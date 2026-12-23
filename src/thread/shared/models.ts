@@ -9,6 +9,7 @@ export * from "../../models/thread/records.js";
 export * from "../../models/home/hostModels.js";
 
 export type SpecSidebarIndicatorKind =
+  | "queued"
   | "running"
   | "approval_needed"
   | "input_needed"
@@ -19,6 +20,7 @@ export interface SpecSidebarIndicator {
   workspaceId: string;
   specId: string;
   kind: SpecSidebarIndicatorKind;
+  canCancel?: boolean;
   requestId?: string;
   scheduledResumeAt?: string;
 }

@@ -58,7 +58,7 @@ export function ComposerSettingsMenus({
   composerRootRef,
   textareaRef,
   renderAttach,
-  idPrefix = "chat",
+  idPrefix,
   models,
   modelId,
   unknownModelLabel = "Select a model",
@@ -77,7 +77,7 @@ export function ComposerSettingsMenus({
   composerRootRef: RefObject<HTMLDivElement | null>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   renderAttach: (ref: (node: HTMLButtonElement | null) => void) => ReactNode;
-  idPrefix?: string;
+  idPrefix: string;
   models: ReadonlyArray<{ id: string; displayName: string }>;
   modelId?: string;
   unknownModelLabel?: string;
@@ -253,6 +253,7 @@ export function ComposerSettingsMenus({
             <ChevronDownIcon className="composer-dropdown-caret size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
+            aria-labelledby={setting.triggerId}
             ref={(node) => { menuContentRefs.current[setting.key] = node; }}
             side="top"
             align="start"
@@ -280,6 +281,7 @@ export function ComposerSettingsMenus({
             <MoreHorizontalIcon className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
+            aria-labelledby={`${idPrefix}-compact-settings-select`}
             ref={(node) => { menuContentRefs.current.overflow = node; }}
             side="top"
             align="start"

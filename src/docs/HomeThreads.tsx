@@ -66,6 +66,7 @@ export interface HomeThreadsProps {
   selection?: HomeSelection;
   toolbar?: boolean;
   actions?: ReactNode;
+  onCancelWork?: (target: Target) => void;
   openThread?: (target: Target) => void;
   composer?: ComposerOptions;
   drafts?: ComposerDraftStore;
@@ -86,7 +87,7 @@ export default function HomeThreads(props: HomeThreadsProps) {
   return <BoundHomeThreads key={binding.generation} {...props} />;
 }
 
-function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread, composer, appName = "Nuanced", drafts, view, sidebarToggle, otherComputers, remotePane, remoteTitle }: HomeThreadsProps) {
+function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread, onCancelWork, composer, appName = "Nuanced", drafts, view, sidebarToggle, otherComputers, remotePane, remoteTitle }: HomeThreadsProps) {
   const theme = useTheme();
   const origin = host.documentOrigin;
   const [localDrafts] = useState(() => createDraftStore());
@@ -208,7 +209,7 @@ function BoundHomeThreads({ host, selection, toolbar = true, actions, openThread
       ) : snapshot && (state?.thread || state?.composing) ? (
         <ThreadUiRoot className="docs-home" theme={theme} host={api} options={composer} isDocumentLink={isDocument}>
           {state.priorities && <Priorities key={state.home?.threadId} host={host} state={state} act={act} select={openThread ?? select} />}
-          <LocalThreadPane snapshot={snapshot} onSnapshot={() => undefined} onOpenThread={openThread ?? select} appName={appName} drafts={drafts ?? localDrafts} view={view} />
+          <LocalThreadPane onCancelWork={onCancelWork} snapshot={snapshot} onSnapshot={() => undefined} onOpenThread={openThread ?? select} appName={appName} drafts={drafts ?? localDrafts} view={view} />
         </ThreadUiRoot>
       ) : null}
     </>

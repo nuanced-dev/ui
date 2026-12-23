@@ -1,3 +1,6 @@
 .workspace.home-split { height: 780px; }
 #adapter { height: 450px; }
 .review-host { width: 720px; height: 680px; }
+.paired { display: grid; grid-template-columns: 1fr 1fr; }
+.paired > div { min-width: 0; height: 780px; }
+.workspace.home-split:has(.message-participant) { height: 860px; }

@@ -1,6 +1,6 @@
 # Nuanced UI
 
-`@nuanced/ui` 0.1.2 contains the React components shared by Mew, Docs and Desktop.
+`@nuanced/ui` 0.1.3 contains the React components shared by Mew, Docs and Desktop.
 It includes Home, priorities, the thread and composer, a CodeMirror Markdown
 editor with inline suggestions, split panes, document controls and settings.
 The host provides data, storage and privileged operations.
@@ -19,12 +19,12 @@ npm run build
 npm pack --ignore-scripts
 ```
 
-The result is `nuanced-ui-0.1.2.tgz`. Copy the tarball to your React application
+The result is `nuanced-ui-0.1.3.tgz`. Copy the tarball to your React application
 and install it there. The package is private to npm and is distributed through
 this repository.
 
 ```sh
-npm install ./nuanced-ui-0.1.2.tgz react@19.2.4 react-dom@19.2.4
+npm install ./nuanced-ui-0.1.3.tgz react@19.2.4 react-dom@19.2.4
 ```
 
 Use an ESM browser bundler with CSS imports and dynamic imports. Keep one copy
@@ -93,6 +93,18 @@ export function createHome(bridge: HomeBridge) {
 - Drafts, selection, dismissed previews and composer height are in memory by
   default. For opt-in persistence, pass `drafts={createDraftStore(storage, key)}`
   and a scoped `composer.preferences` store. The draft store persists only text.
+- For multiple hosts, give each additional composer a unique, stable
+  `composer.idPrefix`. With `"room"`, labels target `room-composer-input`.
+  The first unconfigured composer retains `chat-composer-input`.
+- Set `participant` on text messages for plain-text attribution. Use
+  `role: "user", isSelf: false` for incoming human messages. These stay out
+  of draft history. Omit `isSelf` for outgoing messages and use
+  `role: "assistant"` for agent Markdown.
+- With `activeWork: true`, project threads with `status: "queued"` appear
+  separately from running threads. Include this status in exhaustive maps.
+  Set `canCancel: true` per authorized item and pass `onCancelWork` to
+  `HomeThreads` for inline Cancel and Stop. Recheck permission and both
+  target IDs in the host before dispatch and refresh the snapshot on changes.
 - For direct thread integration, use `ThreadUiRoot`, `localThreadApi`,
   `localThreadSnapshot` and `LocalThreadPane`. `ChatComposer`, `ApprovalPanel`,
   `ActiveWork` and `BackToHome` expose lower-level controls. `Priorities` places

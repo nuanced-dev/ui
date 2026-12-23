@@ -30,6 +30,7 @@ export interface HomeThreadListItem {
   automation: boolean;
   execution?: "remote";
   status: HomeChildStatus;
+  canCancel?: boolean;
   unread: boolean;
   lastModified: string;
   branchName?: string;

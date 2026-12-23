@@ -48,7 +48,7 @@ import {
 } from "../../../components/ui/icons.js";
 import { RunningSpinner } from "../../../components/ui/RunningSpinner.js";
 import { nextComposerModelId } from "../composerUtils.js";
-import { CHAT_COMPOSER_INPUT_ID } from "../chatElementIds.js";
+import { useComposerIdPrefix } from "../chatElementIds.js";
 import { ComposerSettingsMenus } from "./ComposerSettingsMenus.js";
 import { editComposerRange } from "../composerEditing.js";
 import { ComposerSkillPills } from "./ComposerSkillPills.js";
@@ -68,6 +68,7 @@ import { ComposerSkillPicker } from "./ComposerSkillPicker.js";
 import { focusComposer, type HomeViewOptions } from "../homeView.js";
 
 export type ChatComposerProps = {
+  idPrefix?: string;
   activeWork?: ReactElement;
   chatDraft: string;
   onChatDraftChange: (value: string) => void;
@@ -122,6 +123,7 @@ function hasEnterShortcutModifier(event: ReactKeyboardEvent<HTMLTextAreaElement>
 }
 
 export function ChatComposer({
+  idPrefix: prefix,
   activeWork,
   chatDraft,
   onChatDraftChange,
@@ -199,6 +201,8 @@ export function ChatComposer({
   const skillPickerListId = useId();
   const skillPillsDescriptionId = useId();
   const composerTextareaRef = textareaRef ?? internalTextareaRef;
+  const idPrefix = useComposerIdPrefix(composerTextareaRef, prefix ?? options.idPrefix);
+  const inputId = `${idPrefix}-composer-input`;
   const internalGroupRef = useRef<HTMLDivElement>(null);
   const composerGroupRef = groupRef ?? internalGroupRef;
   const inputFocused = useRef(false);
@@ -762,6 +766,7 @@ export function ChatComposer({
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize message input"
+          aria-controls={inputId}
           aria-valuemin={COMPOSER_TEXTAREA_MIN_HEIGHT}
           aria-valuemax={typeof window === "undefined" ? undefined : composerTextareaMaxHeight(window.innerHeight)}
           aria-valuenow={composerTextareaHeight ?? COMPOSER_TEXTAREA_MIN_HEIGHT}
@@ -801,7 +806,7 @@ export function ChatComposer({
             <span id={skillPillsDescriptionId} className="sr-only">{skillPillsDescription}</span>
           ) : null}
           <textarea
-            id={CHAT_COMPOSER_INPUT_ID}
+            id={inputId}
             ref={composerTextareaRef}
             value={chatDraft}
             aria-activedescendant={pickerVisible ? highlightedSkillOptionId : undefined}
@@ -847,6 +852,7 @@ export function ChatComposer({
           {execution === "remote" ? <span className="text-xs text-text-secondary">Remote</span>
             : execution === "retired" ? <span className="text-xs text-text-secondary" title="This thread ran on a remote execution service Nuanced no longer supports. Its conversation and captured changes stay readable; start a new thread to continue.">Remote (retired)</span> : null}
           <ComposerSettingsMenus
+            idPrefix={idPrefix}
             composerRootRef={composerRootRef}
             textareaRef={composerTextareaRef}
             renderAttach={(ref) => (
@@ -854,13 +860,13 @@ export function ChatComposer({
                 <DropdownMenuTrigger
                   className="composer-dropdown-trigger composer-attach-trigger"
                   disabled={attachmentInteractionsLocked}
-                  id="chat-attach-select"
+                  id={`${idPrefix}-attach-select`}
                   ref={ref}
                 >
                   <span className="sr-only">Attach</span>
                   <PlusIcon className="size-3.5" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start">
+                <DropdownMenuContent aria-labelledby={`${idPrefix}-attach-select`} side="top" align="start">
                   <DropdownMenuLabel className="font-normal normal-case tracking-normal">Attach</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={openImageFilePicker}>
                     Images or files

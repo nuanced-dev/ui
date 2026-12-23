@@ -15,13 +15,14 @@ import { errorMessage } from "../../../docs/api.js";
 export interface LocalThreadPaneProps {
   snapshot: AppSnapshot;
   onSnapshot: (snapshot: AppSnapshot) => void;
+  onCancelWork?: (target: PaneTarget) => void;
   onOpenThread?: (target: PaneTarget) => void | Promise<void>;
   appName?: string;
   drafts?: ComposerDraftStore;
   view?: HomeViewOptions;
 }
 
-export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, appName, drafts, view }: LocalThreadPaneProps): ReactElement {
+export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, onCancelWork, appName, drafts, view }: LocalThreadPaneProps): ReactElement {
   const host = useThreadHost();
   const [failure, setFailure] = useState<string>();
 
@@ -66,6 +67,7 @@ export function LocalThreadPane({ snapshot, onSnapshot, onOpenThread, appName, d
               appName={appName}
               drafts={drafts}
               view={view}
+              onCancelWork={onCancelWork}
               openWork={onOpenThread}
             />
           </ErrorBoundary>

@@ -23,6 +23,17 @@ let priorities: PriorityList = { revision: "r1", items: [{ id: "a", title: "Read
 let running = false;
 let failed = false;
 let rows = 0;
+let room = false;
+const cancelled: ThreadTarget[] = [];
+let work: HomeThreadState["projects"][number]["threads"] = ([
+  ["build", "Build preview", "running", true],
+  ["audit", "Check links", "running", false],
+  ["run_9c51bb82", "Export report", "queued", true],
+  ["review", "Review draft", "approval_needed", true],
+] as const).map(([threadId, title, status, canCancel]) => ({
+  workspaceId: "room", threadId, title, status, canCancel, isArchived: false,
+  startedByHome: false, automation: false, unread: false, lastModified: time, backgroundTasks: 0,
+}));
 const tracked = document.documentElement.hasAttribute("data-view");
 const focus: [ComposerFocus, string][] = [];
 const positions: TranscriptPosition[] = [];
@@ -41,9 +52,9 @@ const refresh = () => events.forEach(listener => listener({ scope: "home" }));
 function snapshot(target: ThreadTarget = home): HomeThreadState {
   const atHome = target.workspaceId === home.workspaceId;
   return {
-    home, available: true, capabilities: { remote: false }, hiddenModelIds: [], priorities,
+    home, available: true, capabilities: { remote: false }, hiddenModelIds: [], priorities: room ? undefined : priorities, activeWork: room,
     serverStatus: { authState: "authenticated", isConnected: true, updatedAt: time },
-    projects: [{
+    projects: room ? [{ id: "room", name: "Cloud agent", path: "", threads: work }] : [{
       id: "other", name: "Other", path: "",
       threads: [{ threadId: project.threadId, workspaceId: "other", title: "Other task", isArchived: false,
         startedByHome: false, automation: false, unread: false, status: "idle", lastModified: time, backgroundTasks: 0 }],
@@ -59,7 +70,11 @@ function snapshot(target: ThreadTarget = home): HomeThreadState {
       ui: {
         isStreaming: running, activeRequestId: running ? "pending" : undefined, pendingPrompt,
         codexBanner: failed ? "Request failed" : undefined,
-        chatMessages: [...Array.from({ length: atHome ? rows : 0 }, (_, index) => ({
+        chatMessages: room ? [
+          { id: "question", kind: "text", role: "user", participant: "Alex", isSelf: true, timestamp: time, content: "Can we share the preview?" },
+          { id: "reply", kind: "text", role: "user", participant: "Riley", isSelf: false, timestamp: time, content: "Yes, please include the report." },
+          { id: "answer", kind: "text", role: "assistant", participant: "Studio · Reply", timestamp: time, content: "The **preview** is building. I queued the report." },
+        ] : [...Array.from({ length: atHome ? rows : 0 }, (_, index) => ({
           id: "row-" + index, kind: "text" as const, role: index % 2 ? "user" as const : "assistant" as const,
           timestamp: time, content: "Row " + index + ". " + "Wrap the text as the available space changes. ".repeat(4),
         })), { id: "response", kind: "text", role: "assistant", timestamp: time,
@@ -132,12 +147,17 @@ function Consumer({ allowFollowUp = false }: { allowFollowUp?: boolean }) {
     <div className="workspace home-split">
       <div className="home-slot"><div>
         <HomeThreads host={host} drafts={drafts} appName="Workspace" view={tracked ? options : undefined}
-          toolbar={false} actions={<div className="host-actions">Workspace</div>}
+          toolbar={false} actions={room ? undefined : <div className="host-actions">Workspace</div>}
+          onCancelWork={room ? target => {
+            cancelled.push(target);
+            work = work.filter(item => item.threadId !== target.threadId);
+            refresh();
+          } : undefined}
           openThread={target => { results.open = target.workspaceId + "/" + target.threadId; host.selectThread(target); }}
           composer={{
             placeholder: "Write a message", runningPlaceholder: "Working", allowFollowUp, allowQuestionDismiss: false,
-            diagrams, attachments: false, settings: ["model"], skills: false, destination: "Current document",
-            renderArtifact: message => <CommandButton variant="quiet" onClick={() => { results.artifact = message.id; }}>
+            diagrams, attachments: false, settings: ["model"], skills: false, destination: room ? "Send to team" : "Current document",
+            renderArtifact: room ? undefined : message => <CommandButton variant="quiet" onClick={() => { results.artifact = message.id; }}>
               View result
             </CommandButton>,
           }} />
@@ -170,6 +190,28 @@ function view(selector: string) {
 const root = createRoot(document.getElementById("root")!);
 root.render(<Consumer />);
 Object.assign(window, { fixture: {
+  cancelled,
+  pair: (explicit: boolean) => {
+    const views = [createRef<HomeView>(), createRef<HomeView>()];
+    const hosts = views.map(() => ({
+      async read() { return snapshot(); },
+      async act() { return {}; },
+      subscribe() { return () => {}; },
+    }));
+    root.render(<div className="paired">{views.map((ref, index) => {
+      const idPrefix = index && explicit ? "team" : undefined;
+      const label = index ? "Room message" : "Personal draft";
+      return <div key={label}><HomeThreads host={hosts[index]} toolbar={false}
+        drafts={createDraftStore()} view={{ ref, preserveComposerFocus: true }}
+        composer={{ idPrefix, settings: ["model"], attachments: true, placeholder: label,
+          destination: !index || explicit ? <label htmlFor={(idPrefix ?? "chat") + "-composer-input"}>{label}</label> : null }} />
+      </div>;
+    })}</div>);
+    return views.map(ref => () => ref.current?.focusComposer());
+  },
+  room: () => { room = true; root.render(<Consumer />); refresh(); },
+  grant: () => { work = work.map(item => ({ ...item, canCancel: true })); refresh(); },
+  revoke: () => { work = work.map(item => ({ ...item, canCancel: false })); refresh(); },
   review: createReview(root, styleNonce),
   homeView, positions, focus,
   finish: (failure: boolean) => { failed = failure; running = false; refresh(); },

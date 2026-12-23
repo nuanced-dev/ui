@@ -370,6 +370,26 @@
   left: 0;
 }
 
+.chat-message-user[data-incoming] {
+  margin-left: 0;
+  margin-right: auto;
+  width: fit-content;
+  background: var(--surface-elevated);
+  border-color: var(--stroke-subtle);
+}
+
+.chat-message-user-copy-host[data-incoming] {
+  margin-left: 0;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: var(--message-copy-gutter);
+}
+
+.chat-message-user-copy-host[data-incoming] > .message-copy-button {
+  left: auto;
+  right: 0;
+}
+
 .chat-message-activity {
   color: var(--text-secondary);
 }
@@ -437,4 +457,13 @@
 
 .activity-row-meta {
   gap: var(--gap-compact);
+}
+
+.message-participant {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

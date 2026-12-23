@@ -265,6 +265,100 @@ test("packed UI works from a clean external React application", async t => {
     assert.equal(await page.locator(".assistant-diagram-block").count(), 0);
   });
 
+  await t.test("shared Home attributes messages and cancels only authorized work", async subtest => {
+    const page = await openConsumer(subtest, dir, { view: true });
+    const composer = page.locator("textarea.composer-textarea");
+    await composer.waitFor();
+    assert.equal(await page.locator(".message-participant, .active-work-cancel").count(), 0);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => fixture.room());
+    const toggle = page.getByRole("button", { name: /Active work ·/ });
+    await toggle.waitFor();
+    assert.deepEqual(await page.locator(".message-participant").allTextContents(), ["Alex", "Riley", "Studio · Reply"]);
+    assert.equal(await page.locator("[data-anchor-id=question] .message-content").textContent(), "Can we share the preview?");
+    assert.equal(await page.locator(".assistant-document strong").textContent(), "preview");
+    const self = page.locator("[data-anchor-id=question] .chat-message-user");
+    const other = page.locator("[data-anchor-id=reply] .chat-message-user");
+    const agent = page.locator("[data-anchor-id=answer].chat-message-assistant");
+    await other.waitFor();
+    const left = async element => (await element.boundingBox()).x;
+    assert(await left(self) > await left(other) + 50);
+    assert(Math.abs(await left(agent) - await left(other)) < 2);
+    await composer.press("ArrowUp");
+    assert.equal(await composer.inputValue(), "Can we share the preview?");
+    await composer.press("ArrowDown");
+    const capture = async index => {
+      if (process.env.UI_DEMO) await page.locator(".home-slot").screenshot({ path: ".local/" + index + ".png", animations: "disabled" });
+    };
+    await composer.fill("Share with the team");
+    await capture(1);
+    await toggle.press("Enter");
+    const list = page.locator(".active-work-list");
+    await list.waitFor();
+    assert.deepEqual(await list.locator("h3").allTextContents(), ["Needs you · 1", "Running · 2", "Queued · 1"]);
+    assert.equal(await list.locator(".active-work-cancel").count(), 2);
+    assert.equal(await list.getByRole("region", { name: "Running" }).getByText("Export report").count(), 0);
+    assert.doesNotMatch(await list.ariaSnapshot(), /run_9c51bb82/);
+    await list.getByRole("region", { name: "Queued" }).getByRole("button", { name: /^Export report/ }).focus();
+    await page.keyboard.press("Tab");
+    const cancel = page.getByRole("button", { name: "Cancel Export report · Cloud agent" });
+    assert(await cancel.evaluate(el => el === document.activeElement));
+    await capture(2);
+    await page.keyboard.press("Space");
+    await cancel.waitFor({ state: "detached" });
+    assert.deepEqual(await page.evaluate(() => fixture.cancelled), [{ workspaceId: "room", threadId: "run_9c51bb82" }]);
+    assert.equal(await page.evaluate(() => fixture.results.open), "");
+    assert(await toggle.evaluate(el => el === document.activeElement));
+    assert.match(await toggle.innerText(), /Active work · 3/);
+    await capture(3);
+    const stop = page.getByRole("button", { name: "Stop Build preview · Cloud agent" });
+    await stop.press("Enter");
+    await stop.waitFor({ state: "detached" });
+    assert.deepEqual(await page.evaluate(() => fixture.cancelled[1]), { workspaceId: "room", threadId: "build" });
+    await page.evaluate(() => fixture.grant());
+    const granted = page.getByRole("button", { name: "Stop Check links · Cloud agent" });
+    await granted.focus();
+    await page.evaluate(() => fixture.revoke());
+    await granted.waitFor({ state: "detached" });
+    assert.equal(await list.locator(".active-work-cancel").count(), 0);
+    await list.locator('[data-thread="audit"]').press("Escape");
+    assert(await toggle.evaluate(el => el === document.activeElement));
+    assert.equal(await composer.inputValue(), "Share with the team");
+  });
+  await t.test("two Home hosts keep labels, menus, focus and drafts scoped", async subtest => {
+    const page = await openConsumer(subtest, dir);
+    await page.locator("textarea.composer-textarea").waitFor();
+    for (const explicit of [false, true]) {
+      await page.evaluate(value => { window.focusHost = fixture.pair(value); }, explicit);
+      const fields = page.locator(".paired textarea.composer-textarea");
+      await fields.nth(1).waitFor();
+      if (explicit) await page.locator("#team-composer-input").waitFor();
+      const ids = await page.locator(".paired .composer-wrap [id]").evaluateAll(nodes => nodes.map(node => node.id));
+      assert.equal(new Set(ids).size, ids.length);
+      assert(ids.includes("chat-composer-input"));
+      for (const index of [1, 0]) {
+        const field = fields.nth(index);
+        assert(await page.evaluate(i => window.focusHost[i](), index));
+        assert(await field.evaluate(el => document.activeElement === el));
+        if (!explicit) continue;
+        await field.fill(index ? "Shared" : "Private");
+        const label = page.locator(".paired label").filter({ hasText: index ? "Room message" : "Personal draft" });
+        await page.evaluate(i => window.focusHost[1-i](), index);
+        await label.click();
+        assert(await field.evaluate(el => el.labels[0].control === el && document.activeElement === el));
+        const prefix = index ? "team" : "chat";
+        assert.equal(await page.getByTestId("composer-height-resizer").nth(index).getAttribute("aria-controls"), await field.getAttribute("id"));
+        const trigger = page.locator("#" + prefix + "-attach-select");
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await menu.waitFor();
+        assert.equal(await menu.getAttribute("aria-labelledby"), await trigger.getAttribute("id"));
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(id => document.activeElement.id === id, prefix + "-attach-select");
+      }
+      if (explicit) assert.deepEqual(await fields.evaluateAll(nodes => nodes.map(node => node.value)), ["Private", "Shared"]);
+    }
+  });
   await checkReview(t, () => openConsumer(t, dir));
   await checkHomeView(t, () => openConsumer(t, dir, { view: true }));
 

@@ -47,6 +47,7 @@ type ChatPaneProps = {
   appName?: string;
   drafts?: ComposerDraftStore;
   view?: HomeViewOptions;
+  onCancelWork?: (target: { workspaceId: string; threadId: string }) => void;
   openWork?: (target: { workspaceId: string; threadId: string }) => void;
 };
 
@@ -59,6 +60,7 @@ export function ChatPane({
   onApprovalRespond,
   appName,
   openWork,
+  onCancelWork,
   view,
   drafts
 }: ChatPaneProps): ReactElement {
@@ -491,7 +493,7 @@ export function ChatPane({
                 <BackgroundTasksBar tasks={backgroundTasks} onStop={stopBackgroundTasks} />
                 <ChatComposer
                   activeWork={snapshot.activeWork && openWork ? (
-                    <ActiveWork snapshot={snapshot} open={openWork} />
+                    <ActiveWork snapshot={snapshot} open={openWork} onCancelWork={onCancelWork} />
                   ) : undefined}
                   chatDraft={chatDraft}
                   onChatDraftChange={setChatDraft}

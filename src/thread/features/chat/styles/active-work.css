@@ -98,3 +98,17 @@
 .active-work section[aria-label="Needs you"] h3 svg, .active-work > button small {
   color: color-mix(in srgb, var(--electron-activity-amber) 70%, var(--text-primary));
 }
+
+.active-work-row {
+  display: flex;
+}
+
+.active-work-row button {
+  min-width: 0;
+}
+
+.active-work-row .active-work-cancel {
+  flex: none;
+  width: auto;
+  color: var(--text-secondary);
+}

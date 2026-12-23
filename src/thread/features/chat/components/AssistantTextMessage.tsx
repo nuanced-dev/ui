@@ -278,6 +278,7 @@ export function AssistantTextMessage({
 
   return (
     <div className="chat-message chat-message-assistant" data-anchor-id={message.id}>
+      {message.participant?.trim() && <bdi className="message-participant">{message.participant}</bdi>}
       <div
         className={cn("assistant-document w-full", hasCopyAction && "chat-message-copy-host")}
         data-copy-state={hasCopyAction && copyState !== "idle" ? copyState : undefined}
